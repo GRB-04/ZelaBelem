@@ -26,7 +26,12 @@ interface AdminAnalyticsProps {
 const COLORS = ['#818cf8', '#34d399', '#fbbf24', '#f87171', '#60a5fa', '#a78bfa', '#fb923c', '#4ade80']
 
 export default function AdminAnalytics({ occurrences, theme = 'dark' }: AdminAnalyticsProps) {
-  const [collapsed, setCollapsed] = useState(false)
+  const [collapsed, setCollapsed] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return window.innerWidth <= 768
+    }
+    return false
+  })
   const [referenceNow] = useState(() => Date.now())
   const isDark = theme === 'dark'
   const textColor = isDark ? '#d4d4df' : '#374151'
@@ -197,47 +202,47 @@ export default function AdminAnalytics({ occurrences, theme = 'dark' }: AdminAna
       </div>
 
       {/* KPI Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
+      <div className="admin-kpi-grid">
         <div style={kpiCardStyle}>
           <span style={{ fontSize: 11, color: mutedColor, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
             Total de registros
           </span>
-          <span style={{ fontSize: 28, fontWeight: 700, color: '#818cf8' }}>{kpis.total}</span>
-          <span style={{ fontSize: 11, color: mutedColor }}>ocorrências na base</span>
+          <span style={{ fontSize: 24, fontWeight: 700, color: '#818cf8' }}>{kpis.total}</span>
+          <span style={{ fontSize: 10, color: mutedColor }}>ocorrências na base</span>
         </div>
 
         <div style={kpiCardStyle}>
           <span style={{ fontSize: 11, color: mutedColor, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
             Taxa de resolução
           </span>
-          <span style={{ fontSize: 28, fontWeight: 700, color: '#34d399' }}>{kpis.resolutionRate}%</span>
-          <span style={{ fontSize: 11, color: mutedColor }}>{kpis.resolved} concluídas</span>
+          <span style={{ fontSize: 24, fontWeight: 700, color: '#34d399' }}>{kpis.resolutionRate}%</span>
+          <span style={{ fontSize: 10, color: mutedColor }}>{kpis.resolved} concluídas</span>
         </div>
 
         <div style={kpiCardStyle}>
           <span style={{ fontSize: 11, color: mutedColor, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
             Em atraso (SLA)
           </span>
-          <span style={{ fontSize: 28, fontWeight: 700, color: kpis.overdue > 0 ? '#f87171' : '#34d399' }}>
+          <span style={{ fontSize: 24, fontWeight: 700, color: kpis.overdue > 0 ? '#f87171' : '#34d399' }}>
             {kpis.overdue}
           </span>
-          <span style={{ fontSize: 11, color: mutedColor }}>prazo vencido</span>
+          <span style={{ fontSize: 10, color: mutedColor }}>prazo vencido</span>
         </div>
 
         <div style={kpiCardStyle}>
           <span style={{ fontSize: 11, color: mutedColor, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
             Em análise
           </span>
-          <span style={{ fontSize: 28, fontWeight: 700, color: '#fbbf24' }}>{kpis.inAnalysis}</span>
-          <span style={{ fontSize: 11, color: mutedColor }}>em atendimento técnico</span>
+          <span style={{ fontSize: 24, fontWeight: 700, color: '#fbbf24' }}>{kpis.inAnalysis}</span>
+          <span style={{ fontSize: 10, color: mutedColor }}>atendimento técnico</span>
         </div>
 
-        <div style={kpiCardStyle}>
+        <div style={kpiCardStyle} className="admin-kpi-card--last">
           <span style={{ fontSize: 11, color: mutedColor, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
             Tempo médio
           </span>
-          <span style={{ fontSize: 28, fontWeight: 700, color: '#60a5fa' }}>{kpis.avgDays}d</span>
-          <span style={{ fontSize: 11, color: mutedColor }}>para resolução</span>
+          <span style={{ fontSize: 24, fontWeight: 700, color: '#60a5fa' }}>{kpis.avgDays}d</span>
+          <span style={{ fontSize: 10, color: mutedColor }}>para resolução</span>
         </div>
       </div>
 

@@ -157,6 +157,12 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
   const [selectedMapOccurrence, setSelectedMapOccurrence] = useState<Occurrence | null>(null)
   const [showExecutiveReport, setShowExecutiveReport] = useState(false)
   const [isExportOpen, setIsExportOpen] = useState(false)
+  const [isAdminFiltersOpen, setIsAdminFiltersOpen] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return window.innerWidth > 768
+    }
+    return true
+  })
   const exportDropdownRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -1246,6 +1252,20 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
                 <span className="admin-toolbar-badge">Exclusivo Admin</span>
               </div>
               <div className="admin-toolbar-actions">
+                <button
+                  type="button"
+                  onClick={() => setIsAdminFiltersOpen((prev) => !prev)}
+                  className="admin-btn-secondary"
+                  title="Ocultar/Exibir opções de filtro"
+                >
+                  <SlidersHorizontal size={13} />
+                  <span>{isAdminFiltersOpen ? 'Ocultar Filtros' : 'Filtros'}</span>
+                  {hasActiveAdminFilters && !isAdminFiltersOpen && (
+                    <span className="admin-filter-pill" style={{ marginLeft: 4, padding: '1px 6px', fontSize: 10 }}>
+                      Ativos
+                    </span>
+                  )}
+                </button>
                 {hasActiveAdminFilters && (
                   <button
                     type="button"
@@ -1253,7 +1273,7 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
                     className="admin-btn-secondary"
                     title="Limpar todos os filtros"
                   >
-                    <RotateCcw size={12} /> Limpar filtros
+                    <RotateCcw size={12} /> Limpar
                   </button>
                 )}
                 {/* Menu de Exportação Unificado (PDF, Excel, CSV) */}
@@ -1323,117 +1343,119 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
               </div>
             </div>
 
-            <div className="admin-filter-grid">
-              {/* Secretaria Responsável */}
-              <div className="admin-filter-field">
-                <label className="admin-filter-label">Secretaria Responsável</label>
-                <select
-                  value={adminSecretariatFilter}
-                  onChange={(e) => setAdminSecretariatFilter(e.target.value)}
-                  className="admin-filter-select"
-                >
-                  <option value="todas">Todas as secretarias</option>
-                  {SECRETARIATS.map((sec) => (
-                    <option key={sec} value={sec}>
-                      {SECRETARIAT_LABELS[sec]}
-                    </option>
-                  ))}
-                </select>
-              </div>
+            {isAdminFiltersOpen && (
+              <div className="admin-filter-grid">
+                {/* Secretaria Responsável */}
+                <div className="admin-filter-field">
+                  <label className="admin-filter-label">Secretaria Responsável</label>
+                  <select
+                    value={adminSecretariatFilter}
+                    onChange={(e) => setAdminSecretariatFilter(e.target.value)}
+                    className="admin-filter-select"
+                  >
+                    <option value="todas">Todas as secretarias</option>
+                    {SECRETARIATS.map((sec) => (
+                      <option key={sec} value={sec}>
+                        {SECRETARIAT_LABELS[sec]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-              {/* Status */}
-              <div className="admin-filter-field">
-                <label className="admin-filter-label">Status</label>
-                <select
-                  value={adminStatusFilter}
-                  onChange={(e) => setAdminStatusFilter(e.target.value as 'todos' | Occurrence['status'])}
-                  className="admin-filter-select"
-                >
-                  <option value="todos">Todos os status</option>
-                  <option value="aberta">Aberta</option>
-                  <option value="em análise">Em análise</option>
-                  <option value="resolvida">Resolvida</option>
-                </select>
-              </div>
+                {/* Status */}
+                <div className="admin-filter-field">
+                  <label className="admin-filter-label">Status</label>
+                  <select
+                    value={adminStatusFilter}
+                    onChange={(e) => setAdminStatusFilter(e.target.value as 'todos' | Occurrence['status'])}
+                    className="admin-filter-select"
+                  >
+                    <option value="todos">Todos os status</option>
+                    <option value="aberta">Aberta</option>
+                    <option value="em análise">Em análise</option>
+                    <option value="resolvida">Resolvida</option>
+                  </select>
+                </div>
 
-              {/* Prazo SLA */}
-              <div className="admin-filter-field">
-                <label className="admin-filter-label">Prazo (SLA)</label>
-                <select
-                  value={adminSlaFilter}
-                  onChange={(e) => setAdminSlaFilter(e.target.value as 'todos' | SlaStatus)}
-                  className="admin-filter-select"
-                >
-                  <option value="todos">Todos os prazos</option>
-                  <option value="atrasado">Em atraso</option>
-                  <option value="proximo">Próximo do limite</option>
-                  <option value="no_prazo">No prazo</option>
-                </select>
-              </div>
+                {/* Prazo SLA */}
+                <div className="admin-filter-field">
+                  <label className="admin-filter-label">Prazo (SLA)</label>
+                  <select
+                    value={adminSlaFilter}
+                    onChange={(e) => setAdminSlaFilter(e.target.value as 'todos' | SlaStatus)}
+                    className="admin-filter-select"
+                  >
+                    <option value="todos">Todos os prazos</option>
+                    <option value="atrasado">Em atraso</option>
+                    <option value="proximo">Próximo do limite</option>
+                    <option value="no_prazo">No prazo</option>
+                  </select>
+                </div>
 
-              {/* Severidade */}
-              <div className="admin-filter-field">
-                <label className="admin-filter-label">Severidade</label>
-                <select
-                  value={adminSeverityFilter}
-                  onChange={(e) => setAdminSeverityFilter(e.target.value as 'todas' | Occurrence['severity'])}
-                  className="admin-filter-select"
-                >
-                  <option value="todas">Todas as severidades</option>
-                  <option value="alta">Alta</option>
-                  <option value="média">Média</option>
-                  <option value="baixa">Baixa</option>
-                </select>
-              </div>
+                {/* Severidade */}
+                <div className="admin-filter-field">
+                  <label className="admin-filter-label">Severidade</label>
+                  <select
+                    value={adminSeverityFilter}
+                    onChange={(e) => setAdminSeverityFilter(e.target.value as 'todas' | Occurrence['severity'])}
+                    className="admin-filter-select"
+                  >
+                    <option value="todas">Todas as severidades</option>
+                    <option value="alta">Alta</option>
+                    <option value="média">Média</option>
+                    <option value="baixa">Baixa</option>
+                  </select>
+                </div>
 
-              {/* Bairro */}
-              <div className="admin-filter-field">
-                <label className="admin-filter-label">Bairro</label>
-                <select
-                  value={adminNeighborhoodFilter}
-                  onChange={(e) => setAdminNeighborhoodFilter(e.target.value)}
-                  className="admin-filter-select"
-                >
-                  <option value="todos">Todos os bairros</option>
-                  {availableNeighborhoods.map((n) => (
-                    <option key={n} value={n}>
-                      {n}
-                    </option>
-                  ))}
-                </select>
-              </div>
+                {/* Bairro */}
+                <div className="admin-filter-field">
+                  <label className="admin-filter-label">Bairro</label>
+                  <select
+                    value={adminNeighborhoodFilter}
+                    onChange={(e) => setAdminNeighborhoodFilter(e.target.value)}
+                    className="admin-filter-select"
+                  >
+                    <option value="todos">Todos os bairros</option>
+                    {availableNeighborhoods.map((n) => (
+                      <option key={n} value={n}>
+                        {n}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-              {/* Categoria */}
-              <div className="admin-filter-field">
-                <label className="admin-filter-label">Categoria</label>
-                <select
-                  value={adminCategoryFilter}
-                  onChange={(e) => setAdminCategoryFilter(e.target.value)}
-                  className="admin-filter-select"
-                >
-                  <option value="todas">Todas as categorias</option>
-                  {availableCategories.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-              </div>
+                {/* Categoria */}
+                <div className="admin-filter-field">
+                  <label className="admin-filter-label">Categoria</label>
+                  <select
+                    value={adminCategoryFilter}
+                    onChange={(e) => setAdminCategoryFilter(e.target.value)}
+                    className="admin-filter-select"
+                  >
+                    <option value="todas">Todas as categorias</option>
+                    {availableCategories.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-              {/* Ordenação */}
-              <div className="admin-filter-field">
-                <label className="admin-filter-label">Ordenar por</label>
-                <select
-                  value={adminSortBy}
-                  onChange={(e) => setAdminSortBy(e.target.value as 'recentes' | 'antigas' | 'apoios')}
-                  className="admin-filter-select"
-                >
-                  <option value="recentes">Mais recentes</option>
-                  <option value="apoios">Mais apoiadas</option>
-                  <option value="antigas">Mais antigas</option>
-                </select>
+                {/* Ordenação */}
+                <div className="admin-filter-field">
+                  <label className="admin-filter-label">Ordenar por</label>
+                  <select
+                    value={adminSortBy}
+                    onChange={(e) => setAdminSortBy(e.target.value as 'recentes' | 'antigas' | 'apoios')}
+                    className="admin-filter-select"
+                  >
+                    <option value="recentes">Mais recentes</option>
+                    <option value="apoios">Mais apoiadas</option>
+                    <option value="antigas">Mais antigas</option>
+                  </select>
+                </div>
               </div>
-            </div>
+            )}
 
             {hasActiveAdminFilters && (
               <div className="admin-filter-active-summary">
