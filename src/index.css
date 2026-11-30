@@ -3109,12 +3109,12 @@ textarea {
 
   /* Logo ZELA: fundo branco com cantos arredondados e borda sutil */
   .brand-logo {
-    width: 40px !important;
-    height: 40px !important;
+    width: 44px !important;
+    height: 44px !important;
     border-radius: 10px !important;
     object-fit: contain !important;
     background: #ffffff !important;
-    padding: 3px !important;
+    padding: 2px !important;
     box-shadow: 0 2px 8px rgba(0,0,0,0.2) !important;
     flex-shrink: 0 !important;
     display: block !important;
