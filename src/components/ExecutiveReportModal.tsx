@@ -38,7 +38,7 @@ interface ExecutiveReportModalProps {
   adminSession?: AdminSession | null
   activeSecretariatFilter?: string
   theme?: 'light' | 'dark'
-  onExportCsv: () => void
+  onExportXlsx: () => void
 }
 
 const CHART_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#06b6d4', '#84cc16']
@@ -49,7 +49,7 @@ export default function ExecutiveReportModal({
   occurrences,
   adminSession,
   activeSecretariatFilter = 'todas',
-  onExportCsv,
+  onExportXlsx,
 }: ExecutiveReportModalProps) {
   const [referenceNow] = useState(() => Date.now())
   const [reportCode] = useState(() => 'REL-BEL-' + new Date().getFullYear() + '-' + Math.floor(1000 + Math.random() * 9000))
@@ -215,11 +215,11 @@ export default function ExecutiveReportModal({
             </button>
             <button
               type="button"
-              onClick={onExportCsv}
+              onClick={onExportXlsx}
               className="executive-report-btn executive-report-btn--secondary"
-              title="Baixar planilha Excel formatada com colunas automáticas"
+              title="Baixar planilha Excel (.xlsx) oficial com formatação automática"
             >
-              <Download size={15} /> Planilha Excel
+              <Download size={15} /> Planilha Excel (.xlsx)
             </button>
             <button
               type="button"

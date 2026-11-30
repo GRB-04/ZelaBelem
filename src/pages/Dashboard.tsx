@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Activity,
   AlertTriangle,
   ClipboardList,
   Clock3,
+  ChevronDown,
   Download,
+  FileSpreadsheet,
   FileText,
   ListFilter,
   MapPinned,
@@ -26,6 +28,7 @@ import OccurrenceDetailModal from '../components/OccurrenceDetailModal'
 import UrbanAssistantChat from '../components/UrbanAssistantChat'
 import AdminAnalytics from '../components/AdminAnalytics'
 import ExecutiveReportModal from '../components/ExecutiveReportModal'
+import * as XLSX from 'xlsx'
 import { mockOccurrences } from '../data/mockOccurrences'
 import type {
   CitizenFeedback,
@@ -150,6 +153,25 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
   const [prefilledData, setPrefilledData] = useState<Partial<Occurrence> | Record<string, unknown> | null>(null)
   const [selectedMapOccurrence, setSelectedMapOccurrence] = useState<Occurrence | null>(null)
   const [showExecutiveReport, setShowExecutiveReport] = useState(false)
+  const [isExportOpen, setIsExportOpen] = useState(false)
+  const exportDropdownRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (
+        exportDropdownRef.current &&
+        !exportDropdownRef.current.contains(event.target as Node)
+      ) {
+        setIsExportOpen(false)
+      }
+    }
+    if (isExportOpen) {
+      document.addEventListener('mousedown', handleClickOutside)
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+    }
+  }, [isExportOpen])
 
   // Admin exclusive filter states
   const [adminStatusFilter, setAdminStatusFilter] = useState<'todos' | Occurrence['status']>('todos')
@@ -532,6 +554,87 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
         return { ...item, timeline: updatedTimeline }
       })
     )
+  }
+
+  function handleExportXlsx() {
+    if (filteredOccurrences.length === 0) {
+      alert('Nenhuma ocorrência para exportar.')
+      return
+    }
+
+    const headers = [
+      'Protocolo Oficial',
+      'Título da Ocorrência',
+      'Descrição Detalhada',
+      'Secretaria Responsável',
+      'Categoria do Serviço',
+      'Bairro de Belém',
+      'Logradouro / Endereço',
+      'Nível de Gravidade',
+      'Status Operacional',
+      'Situação do SLA',
+      'Data Limite SLA',
+      'Apoios Populares',
+      'Data de Abertura',
+      'Resposta da Prefeitura',
+      'Parecer Técnico do Fiscal',
+      'Responsável Técnico',
+      'Avaliação do Cidadão',
+    ]
+
+    const rows = filteredOccurrences.map((item) => {
+      const slaSt = computeSlaStatus(item.slaDeadline, item.status)
+      const clean = (val: string | undefined | null) =>
+        (val || '').replace(/[\r\n]+/g, ' ').trim()
+
+      return [
+        item.protocol || item.id,
+        clean(item.title),
+        clean(item.description),
+        item.secretariat || 'Outros',
+        clean(item.category),
+        clean(item.neighborhood),
+        clean(item.address),
+        item.severity,
+        item.status,
+        item.status === 'resolvida' ? 'Concluído' : SLA_STATUS_LABELS[slaSt],
+        item.slaDeadline ? new Date(item.slaDeadline).toLocaleDateString('pt-BR') : '—',
+        item.supportCount,
+        new Date(item.createdAt).toLocaleString('pt-BR'),
+        clean(item.adminNote),
+        clean(item.technicalReport),
+        clean(item.technicalReportBy),
+        item.citizenFeedback ? CITIZEN_FEEDBACK_LABELS[item.citizenFeedback] : '—',
+      ]
+    })
+
+    const wb = XLSX.utils.book_new()
+    const ws = XLSX.utils.aoa_to_sheet([headers, ...rows])
+
+    // Auto fit column widths so text is never cut off
+    ws['!cols'] = [
+      { wch: 18 }, // Protocolo
+      { wch: 35 }, // Título
+      { wch: 45 }, // Descrição
+      { wch: 25 }, // Secretaria
+      { wch: 22 }, // Categoria
+      { wch: 20 }, // Bairro
+      { wch: 30 }, // Endereço
+      { wch: 15 }, // Gravidade
+      { wch: 15 }, // Status
+      { wch: 18 }, // SLA
+      { wch: 16 }, // Prazo SLA
+      { wch: 16 }, // Apoios
+      { wch: 20 }, // Data Abertura
+      { wch: 35 }, // Resposta Prefeitura
+      { wch: 40 }, // Parecer Técnico
+      { wch: 25 }, // Responsável Técnico
+      { wch: 22 }, // Avaliação Cidadão
+    ]
+
+    XLSX.utils.book_append_sheet(wb, ws, 'Demandas Belém')
+    const timestamp = new Date().toISOString().slice(0, 10)
+    XLSX.writeFile(wb, `zelabelem_planilha_demandas_${timestamp}.xlsx`)
   }
 
   function handleExportCsv() {
@@ -1108,22 +1211,70 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
                     <RotateCcw size={12} /> Limpar filtros
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={() => setShowExecutiveReport(true)}
-                  className="admin-btn-export admin-btn-export--pdf"
-                  title="Gerar e imprimir relatório executivo em PDF com gráficos"
-                >
-                  <FileText size={13} /> Relatório PDF c/ Gráficos
-                </button>
-                <button
-                  type="button"
-                  onClick={handleExportCsv}
-                  className="admin-btn-export"
-                  title="Exportar ocorrências filtradas para planilha Excel formatada"
-                >
-                  <Download size={13} /> Planilha Excel ({filteredOccurrences.length})
-                </button>
+                {/* Menu de Exportação Unificado (PDF, Excel, CSV) */}
+                <div className="admin-export-dropdown-wrap" ref={exportDropdownRef}>
+                  <button
+                    type="button"
+                    onClick={() => setIsExportOpen((prev) => !prev)}
+                    className="admin-btn-export"
+                    title="Exportar dados e relatórios"
+                    aria-expanded={isExportOpen}
+                  >
+                    <Download size={13} /> Exportar ({filteredOccurrences.length}) <ChevronDown size={12} />
+                  </button>
+
+                  {isExportOpen && (
+                    <div className="admin-export-menu" role="menu">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsExportOpen(false)
+                          setShowExecutiveReport(true)
+                        }}
+                        className="admin-export-menu-item"
+                        role="menuitem"
+                      >
+                        <FileText size={16} className="admin-export-menu-icon" style={{ color: '#818cf8' }} />
+                        <div className="admin-export-menu-text">
+                          <span className="admin-export-menu-title">Relatório Executivo em PDF</span>
+                          <span className="admin-export-menu-desc">Dossiê oficial com gráficos, indicadores e assinaturas</span>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsExportOpen(false)
+                          handleExportXlsx()
+                        }}
+                        className="admin-export-menu-item"
+                        role="menuitem"
+                      >
+                        <FileSpreadsheet size={16} className="admin-export-menu-icon" style={{ color: '#34d399' }} />
+                        <div className="admin-export-menu-text">
+                          <span className="admin-export-menu-title">Planilha Excel (.xlsx)</span>
+                          <span className="admin-export-menu-desc">Colunas ajustadas, sem corte de texto e acentuação corrigida</span>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsExportOpen(false)
+                          handleExportCsv()
+                        }}
+                        className="admin-export-menu-item"
+                        role="menuitem"
+                      >
+                        <Download size={16} className="admin-export-menu-icon" style={{ color: '#60a5fa' }} />
+                        <div className="admin-export-menu-text">
+                          <span className="admin-export-menu-title">Arquivo CSV (.csv)</span>
+                          <span className="admin-export-menu-desc">Padrão para importação em outros sistemas</span>
+                        </div>
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -1428,7 +1579,7 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
           adminSession={adminSession}
           activeSecretariatFilter={adminSecretariatFilter}
           theme={theme}
-          onExportCsv={handleExportCsv}
+          onExportXlsx={handleExportXlsx}
         />
       )}
 

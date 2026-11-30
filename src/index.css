@@ -2720,3 +2720,67 @@ textarea {
     print-color-adjust: exact !important;
   }
 }
+
+
+/* Dropdown de Exportação Unificado */
+.admin-export-dropdown-wrap {
+  position: relative;
+  display: inline-block;
+}
+
+.admin-export-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 1000;
+  min-width: 300px;
+  background: #111827;
+  border: 1px solid #374151;
+  border-radius: 10px;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.4);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.admin-export-menu-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.15s ease;
+  width: 100%;
+}
+
+.admin-export-menu-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.admin-export-menu-icon {
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.admin-export-menu-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.admin-export-menu-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #f3f4f6;
+}
+
+.admin-export-menu-desc {
+  font-size: 11px;
+  color: #9ca3af;
+  line-height: 1.3;
+}
