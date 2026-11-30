@@ -6,9 +6,6 @@ import {
   YAxis,
   Tooltip,
   ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
   Legend,
   LineChart,
   Line,
@@ -59,16 +56,18 @@ export default function AdminAnalytics({ occurrences, theme = 'dark', onClose }:
       }))
   }, [occurrences])
 
-  // Distribuição por categoria (Donut)
+  // Distribuição por categoria (Lista ranqueada com barras de progresso)
   const categoryData = useMemo(() => {
     const counter = new Map<string, number>()
     occurrences.forEach((o) => counter.set(o.category, (counter.get(o.category) ?? 0) + 1))
+    const total = occurrences.length
     return [...counter.entries()]
       .sort((a, b) => b[1] - a[1])
-      .slice(0, 7)
-      .map(([name, value]) => ({
-        name: name.length > 20 ? `${name.slice(0, 19)}…` : name,
+      .map(([name, value], index) => ({
+        name,
         value,
+        pct: total > 0 ? Math.round((value / total) * 100) : 0,
+        color: COLORS[index % COLORS.length],
       }))
   }, [occurrences])
 
@@ -174,62 +173,73 @@ export default function AdminAnalytics({ occurrences, theme = 'dark', onClose }:
             </ResponsiveContainer>
           </div>
 
-          {/* 2. Donut chart: Distribuição por categoria */}
-          <div style={panelStyle}>
-            <p style={{ fontSize: 12, fontWeight: 700, color: textColor, margin: '0 0 12px 0', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-              Distribuição por categoria
-            </p>
-            <ResponsiveContainer width="100%" height={230}>
-              <PieChart margin={{ top: 0, bottom: 0 }}>
-                <Pie
-                  data={categoryData}
-                  cx="50%"
-                  cy="42%"
-                  innerRadius={45}
-                  outerRadius={68}
-                  paddingAngle={3}
-                  dataKey="value"
-                  nameKey="name"
-                >
-                  {categoryData.map((_, index) => (
-                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                  ))}
-                </Pie>
-                <Tooltip
-                  formatter={(val: unknown, name: unknown) => {
-                    const totalVal = categoryData.reduce((acc, c) => acc + (c.value || 0), 0)
-                    const numVal = Number(val) || 0
-                    const pct = totalVal > 0 ? Math.round((numVal / totalVal) * 100) : 0
-                    return [`${numVal} ocorrência(s) (${pct}%)`, String(name || '')]
-                  }}
-                  contentStyle={tooltipStyle}
-                />
-                <Legend
-                  verticalAlign="bottom"
-                  align="center"
-                  iconType="circle"
-                  iconSize={8}
-                  wrapperStyle={{
-                    fontSize: 11,
-                    color: textColor,
-                    paddingTop: 10,
-                    maxHeight: 65,
-                    overflowY: 'auto',
-                  }}
-                  formatter={(value: string) => {
-                    const item = categoryData.find((c) => c.name === value)
-                    const totalVal = categoryData.reduce((acc, c) => acc + (c.value || 0), 0)
-                    const numVal = item ? item.value : 0
-                    const pct = totalVal > 0 ? Math.round((numVal / totalVal) * 100) : 0
-                    return (
-                      <span style={{ color: textColor, marginRight: 6 }}>
-                        {value} ({pct}%)
+          {/* 2. Distribuição por categoria (Lista ranqueada com barras) */}
+          <div style={{ ...panelStyle, display: 'flex', flexDirection: 'column' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+              <p style={{ fontSize: 12, fontWeight: 700, color: textColor, margin: 0, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                Distribuição por categoria
+              </p>
+              <span style={{ fontSize: 11, color: mutedColor, fontWeight: 600 }}>
+                {categoryData.length} categorias
+              </span>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, justifyContent: 'space-around', flex: 1 }}>
+              {categoryData.slice(0, 6).map((item) => (
+                <div key={item.name} style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
+                      <span
+                        style={{
+                          width: 8,
+                          height: 8,
+                          borderRadius: '50%',
+                          background: item.color,
+                          flexShrink: 0,
+                        }}
+                      />
+                      <span
+                        style={{
+                          color: textColor,
+                          fontWeight: 500,
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                          fontSize: 12,
+                        }}
+                        title={item.name}
+                      >
+                        {item.name}
                       </span>
-                    )
-                  }}
-                />
-              </PieChart>
-            </ResponsiveContainer>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0, marginLeft: 8 }}>
+                      <span style={{ fontWeight: 700, color: textColor, fontSize: 12 }}>{item.value}</span>
+                      <span style={{ fontSize: 11, color: mutedColor }}>({item.pct}%)</span>
+                    </div>
+                  </div>
+                  {/* Barra de progresso proporcional */}
+                  <div
+                    style={{
+                      height: 5,
+                      width: '100%',
+                      background: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',
+                      borderRadius: 10,
+                      overflow: 'hidden',
+                    }}
+                  >
+                    <div
+                      style={{
+                        height: '100%',
+                        width: `${item.pct}%`,
+                        background: item.color,
+                        borderRadius: 10,
+                        transition: 'width 0.4s ease',
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
 
           {/* 3. Line chart: Registradas vs Resolvidas (últimos 30 dias) */}

@@ -6,9 +6,6 @@ import {
   YAxis,
   Tooltip,
   ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
   Legend,
   LineChart,
   Line,
@@ -329,51 +326,34 @@ export default function ExecutiveReportModal({
                 </div>
               </div>
 
-              {/* Chart 2: Distribuicao por Categoria */}
+              {/* Chart 2: Distribuicao por Categoria (Lista ranqueada com barras de progresso) */}
               <div className="executive-chart-box">
                 <h3 className="executive-chart-title">Distribuição por Categoria de Serviço</h3>
-                <div className="executive-chart-wrapper">
-                  <ResponsiveContainer width="100%" height={210}>
-                    <PieChart margin={{ top: 0, bottom: 0 }}>
-                      <Pie
-                        data={categoryData}
-                        dataKey="value"
-                        nameKey="name"
-                        cx="50%"
-                        cy="42%"
-                        innerRadius={40}
-                        outerRadius={65}
-                        paddingAngle={2}
-                      >
-                        {categoryData.map((_, index) => (
-                          <Cell key={`cell-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
-                        ))}
-                      </Pie>
-                      <Tooltip
-                        formatter={(val: unknown, name: unknown) => {
-                          const totalVal = categoryData.reduce((acc, c) => acc + (c.value || 0), 0)
-                          const numVal = Number(val) || 0
-                          const pct = totalVal > 0 ? Math.round((numVal / totalVal) * 100) : 0
-                          return [`${numVal} ocorrência(s) (${pct}%)`, String(name || '')]
-                        }}
-                        contentStyle={{ fontSize: 11, borderRadius: 6 }}
-                      />
-                      <Legend
-                        verticalAlign="bottom"
-                        align="center"
-                        iconType="circle"
-                        iconSize={8}
-                        wrapperStyle={{ fontSize: 9, paddingTop: 6 }}
-                        formatter={(value: string) => {
-                          const item = categoryData.find((c) => c.name === value)
-                          const totalVal = categoryData.reduce((acc, c) => acc + (c.value || 0), 0)
-                          const numVal = item ? item.value : 0
-                          const pct = totalVal > 0 ? Math.round((numVal / totalVal) * 100) : 0
-                          return `${value} (${pct}%)`
-                        }}
-                      />
-                    </PieChart>
-                  </ResponsiveContainer>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '10px 12px', minHeight: 190, justifyContent: 'space-around' }}>
+                  {categoryData.slice(0, 6).map((item, index) => {
+                    const totalVal = occurrences.length
+                    const pct = totalVal > 0 ? Math.round((item.value / totalVal) * 100) : 0
+                    const color = CHART_COLORS[index % CHART_COLORS.length]
+                    return (
+                      <div key={item.name} style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 11 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                            <span style={{ width: 8, height: 8, borderRadius: '50%', background: color, flexShrink: 0 }} />
+                            <span style={{ fontWeight: 600, color: '#374151', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {item.name}
+                            </span>
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0, fontWeight: 700, color: '#111827' }}>
+                            <span>{item.value}</span>
+                            <span style={{ fontSize: 10, color: '#6b7280', fontWeight: 500 }}>({pct}%)</span>
+                          </div>
+                        </div>
+                        <div style={{ height: 4, width: '100%', background: '#f3f4f6', borderRadius: 4, overflow: 'hidden' }}>
+                          <div style={{ height: '100%', width: `${pct}%`, background: color, borderRadius: 4 }} />
+                        </div>
+                      </div>
+                    )
+                  })}
                 </div>
               </div>
 
