@@ -263,7 +263,7 @@ export function localChatbotFallback(
   // 2. User just described an issue (or gave location for it)
   else if (isProblemDescription || (hasReportData && (foundAddr || foundNh))) {
     if (missingFields.length === 0) {
-      reply = `Entendi a situação! Anotei ${draft.category} em ${[draft.address, draft.neighborhood].filter(Boolean).join(", ")}. Você gostaria de publicar essa ocorrência no Zela agora?`;
+      reply = `Entendi a situação! Anotei ${draft.category} em ${[draft.address, draft.neighborhood].filter(Boolean).join(", ")}. Você gostaria de publicar essa ocorrência no Zela Belém agora?`;
     } else if (!draft.address && !draft.neighborhood) {
       reply = `Entendi o problema de ${draft.category || "zeladoria"}. Onde exatamente isso está acontecendo em Belém? Me informe a rua ou bairro para podermos registrar.`;
     } else {
@@ -285,7 +285,7 @@ export function localChatbotFallback(
   }
   // 6. How it works
   else if (/\b(como funciona|como usar|o que e o zela|como posso ajudar|para que serve)\b/.test(norm)) {
-    reply = `O Zela é uma plataforma colaborativa para Belém. Você pode me contar sobre qualquer problema que presenciou (como vias esburacadas, alagamentos, postes apagados ou lixo) e eu crio o registro para que outros cidadãos e órgãos públicos possam acompanhar e resolver.`;
+    reply = `O Zela Belém é uma plataforma colaborativa para Belém. Você pode me contar sobre qualquer problema que presenciou (como vias esburacadas, alagamentos, postes apagados ou lixo) e eu crio o registro para que outros cidadãos e órgãos públicos possam acompanhar e resolver.`;
   }
   // 7. What can be reported
   else if (/\b(quais problemas|o que posso relatar|quais categorias|tipos de problema)\b/.test(norm)) {
@@ -307,7 +307,7 @@ export function localChatbotFallback(
   }
   // 10. Generic fallback that varies naturally
   else {
-    reply = `Entendi. Você pode tirar dúvidas sobre o Zela comigo ou me contar sobre qualquer ocorrência urbana em Belém que queira registrar. O que você gostaria de fazer?`;
+    reply = `Entendi. Você pode tirar dúvidas sobre o Zela Belém comigo ou me contar sobre qualquer ocorrência urbana em Belém que queira registrar. O que você gostaria de fazer?`;
   }
 
   return {
@@ -349,7 +349,7 @@ export async function sendMessageToChatbot(params: {
     return localChatbotFallback(params.userMessage, normalizedDraft, params.currentUserName);
   }
 
-  const systemPrompt = `Você é o Zé, assistente inteligente do Zela — sistema colaborativo de zeladoria urbana de Belém do Pará.
+  const systemPrompt = `Você é o Zé, assistente inteligente do Zela Belém — sistema colaborativo de zeladoria urbana de Belém do Pará.
 Você conversa de forma acolhedora, prestativa e natural com os cidadãos de Belém.
 
 COMPORTAMENTO PRINCIPAL:
@@ -469,7 +469,7 @@ Formato de saída:
       reply:
         typeof parsed.reply === "string" && parsed.reply.trim()
           ? parsed.reply.trim().replace(/[\u{1F600}-\u{1F64F}|\u{1F300}-\u{1F5FF}|\u{1F680}-\u{1F6FF}|\u{2600}-\u{26FF}|\u{2700}-\u{27BF}]/gu, "")
-          : "Entendi o relato. Gostaria de publicar essa ocorrência no Zela?",
+          : "Entendi o relato. Gostaria de publicar essa ocorrência no Zela Belém?",
       detectedIssue: Boolean(parsed.detectedIssue),
       issueData: merged,
       missingFields: Array.isArray(parsed.missingFields)
@@ -489,7 +489,7 @@ export async function polishDescription(text: string): Promise<string> {
     return text.trim();
   }
 
-  const systemPrompt = `Você é um assistente de redação e polimento para o Zela.
+  const systemPrompt = `Você é um assistente de redação e polimento para o Zela Belém.
 Sua tarefa é analisar o relato de um cidadão sobre um problema urbano em Belém do Pará, corrigir de forma sutil quaisquer erros ortográficos, gramaticais e de digitação, e resumi-lo levemente se for excessivamente longo ou confuso.
 O objetivo é tornar o texto claro, conciso e bem escrito, mantendo o tom natural e em primeira ou terceira pessoa conforme relatado (sem gírias excessivas ou insultos e SEM EMOJIS), ideal para ser lido por órgãos públicos ou outros cidadãos.
 Não adicione informações extras que não estavam no relato. Não mude o sentido do relato.

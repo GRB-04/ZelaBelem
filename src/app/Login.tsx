@@ -213,9 +213,9 @@ export default function Login({ onBypass, onAdminLogin }: LoginProps) {
       <div style={s.card}>
         {/* Logo */}
         <div style={s.logoWrap}>
-          <img src="/logo.png" alt="Zela" style={s.logo} />
+          <img src="/logo.png" alt="Zela Belém" style={s.logo} />
         </div>
-        <h1 style={s.title}>Zela</h1>
+        <h1 style={s.title}>Zela Belém</h1>
 
         {/* ── Access type selector (shown on first step) ── */}
         {otpStep === "email" && (
@@ -468,7 +468,7 @@ export default function Login({ onBypass, onAdminLogin }: LoginProps) {
                   { label: "SESAN (Fiscal)", email: "fiscal@sesan.belem.pa.gov.br" },
                   { label: "SEMOB (Fiscal)", email: "fiscal@semob.belem.pa.gov.br" },
                   { label: "PRODEPA (Gestor TI)", email: "gestor@prodepa.pa.gov.br" },
-                  { label: "Zela Coordenação (Admin)", email: ADMIN_EMAIL },
+                  { label: "Zela Belém Coordenação (Admin)", email: ADMIN_EMAIL },
                 ].map((preset) => (
                   <button
                     key={preset.email}

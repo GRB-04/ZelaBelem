@@ -70,7 +70,7 @@ export default function UrbanAssistantChat({
     {
       id: crypto.randomUUID(),
       role: 'assistant',
-      text: 'Olá! Sou o Zé, assistente do Zela. Sobre o que você gostaria de falar? Pode me contar algum problema urbano que esteja acontecendo em Belém ou tirar dúvidas!',
+      text: 'Olá! Sou o Zé, assistente do Zela Belém. Sobre o que você gostaria de falar? Pode me contar algum problema urbano que esteja acontecendo em Belém ou tirar dúvidas!',
     },
   ])
   const [loading, setLoading] = useState(false)
@@ -248,7 +248,7 @@ export default function UrbanAssistantChat({
       }
     } catch (e) {
       console.warn('Erro ao processar mensagem do chatbot:', e)
-      addMsg('assistant', 'Entendido. Gostaria de publicar essa ocorrência no Zela ou quer me dar mais informações?')
+      addMsg('assistant', 'Entendido. Gostaria de publicar essa ocorrência no Zela Belém ou quer me dar mais informações?')
     } finally {
       setLoading(false)
     }

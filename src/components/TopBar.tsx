@@ -38,10 +38,10 @@ function TopBar({
   return (
     <header className="topbar">
       <div className="topbar-left">
-        <img src="/logo.png" alt="Zela Logo" className="brand-logo" />
+        <img src="/logo.png" alt="Zela Belém Logo" className="brand-logo" />
 
         <div>
-          <h1 className="brand-title">Zela</h1>
+          <h1 className="brand-title">Zela Belém</h1>
           <p className="brand-subtitle">Sistema colaborativo de problemas urbanos</p>
         </div>
       </div>
