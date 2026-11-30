@@ -1769,6 +1769,8 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  position: relative;
+  z-index: 35;
 }
 
 .dashboard.dark .admin-toolbar-card {
@@ -2726,22 +2728,45 @@ textarea {
 .admin-export-dropdown-wrap {
   position: relative;
   display: inline-block;
+  z-index: 50;
 }
 
 .admin-export-menu {
   position: absolute;
-  top: calc(100% + 6px);
+  top: calc(100% + 8px);
   right: 0;
-  z-index: 1000;
-  min-width: 300px;
-  background: #111827;
-  border: 1px solid #374151;
-  border-radius: 10px;
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.4);
-  padding: 6px;
+  z-index: 99999;
+  min-width: 320px;
+  background: #181826 !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  border-radius: 12px;
+  box-shadow: 0 20px 45px rgba(0, 0, 0, 0.7), 0 8px 20px rgba(0, 0, 0, 0.5) !important;
+  padding: 8px;
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+.dashboard.light .admin-export-menu,
+[data-theme='light'] .admin-export-menu {
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  box-shadow: 0 20px 45px rgba(0, 0, 0, 0.15), 0 8px 20px rgba(0, 0, 0, 0.08) !important;
+}
+
+.dashboard.light .admin-export-menu-title,
+[data-theme='light'] .admin-export-menu-title {
+  color: #0f172a !important;
+}
+
+.dashboard.light .admin-export-menu-desc,
+[data-theme='light'] .admin-export-menu-desc {
+  color: #64748b !important;
+}
+
+.dashboard.light .admin-export-menu-item:hover,
+[data-theme='light'] .admin-export-menu-item:hover {
+  background: #f1f5f9 !important;
 }
 
 .admin-export-menu-item {
