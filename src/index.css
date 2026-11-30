@@ -77,12 +77,15 @@ textarea {
 }
 
 .brand-logo {
-  width: 52px;
-  height: 52px;
-  border-radius: 22%;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
   object-fit: contain;
-  transition: transform 0.2s ease;
+  background: #fff;
+  padding: 3px;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.15);
   flex-shrink: 0;
+  transition: transform 0.2s ease;
 }
 
 .brand-logo:hover {
@@ -3087,13 +3090,34 @@ textarea {
 
   /* ── TopBar ── */
   .topbar {
-    padding: 8px 12px !important;
-    gap: 6px !important;
-    position: relative; /* needed for overlay absolute positioning */
+    padding: 6px 12px !important;
+    gap: 0 !important;
+    position: relative !important;
+    align-items: center !important;
+    min-height: 52px !important;
   }
 
-  .brand-logo { width: 34px !important; height: 34px !important; }
-  .brand-title { font-size: 14px !important; margin: 0 !important; }
+  .topbar-left {
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    flex: 1 !important;
+    min-width: 0 !important;
+  }
+
+  /* Logo ZELA: fundo branco com border-radius */
+  .brand-logo {
+    width: 38px !important;
+    height: 38px !important;
+    border-radius: 10px !important;
+    object-fit: contain !important;
+    background: #fff !important;
+    padding: 2px !important;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.18) !important;
+    flex-shrink: 0 !important;
+  }
+
+  .brand-title { font-size: 15px !important; margin: 0 !important; font-weight: 700 !important; }
   .brand-subtitle { display: none !important; }
 
   /* hide desktop elements */
@@ -3104,9 +3128,9 @@ textarea {
   /* show mobile hamburger */
   .topbar-actions--mobile {
     display: flex !important;
-    align-items: center;
-    gap: 4px;
-    margin-left: auto;
+    align-items: center !important;
+    gap: 6px !important;
+    flex-shrink: 0 !important;
   }
 
   /* icon-button smaller */
