@@ -1,5 +1,8 @@
 import { useState, useRef, useEffect } from 'react'
-import { Bell, Search, UserCircle2, Sun, Moon, LogOut, Settings, User, ShieldCheck, X } from 'lucide-react'
+import {
+  Bell, Search, UserCircle2, Sun, Moon, LogOut, Settings,
+  User, ShieldCheck, X, Menu
+} from 'lucide-react'
 
 interface TopBarProps {
   search: string
@@ -20,34 +23,40 @@ function TopBar({
   onLogout,
   isAdmin = false,
 }: TopBarProps) {
-  const [dropdownOpen, setDropdownOpen] = useState(false)
+  const [menuOpen, setMenuOpen]     = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
-  const dropdownRef = useRef<HTMLDivElement>(null)
+  const menuRef       = useRef<HTMLDivElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
+  const isDark = theme === 'dark'
 
+  /* close menu on outside click */
   useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setDropdownOpen(false)
+    function outside(e: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false)
       }
     }
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside)
-    }
+    document.addEventListener('mousedown', outside)
+    return () => document.removeEventListener('mousedown', outside)
   }, [])
 
+  /* focus search input when overlay opens */
   useEffect(() => {
-    if (searchOpen && searchInputRef.current) {
-      searchInputRef.current.focus()
-    }
+    if (searchOpen) searchInputRef.current?.focus()
   }, [searchOpen])
+
+  /* ── shared style tokens ── */
+  const overlayBg = isDark ? 'rgba(14,14,20,0.97)' : 'rgba(240,244,248,0.97)'
+  const borderColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.09)'
+  const textPrimary = isDark ? '#f0f0f5' : '#111827'
+  const textMuted   = isDark ? '#8888a0' : '#6b7280'
 
   return (
     <header className="topbar">
-      {/* Mobile search overlay */}
+
+      {/* ── Mobile full-screen search overlay ── */}
       {searchOpen && (
-        <div className="topbar-search-overlay">
+        <div className="topbar-search-overlay" style={{ background: overlayBg }}>
           <div className="searchbar searchbar--full">
             <Search size={16} />
             <input
@@ -64,20 +73,21 @@ function TopBar({
             onClick={() => { setSearchOpen(false); onSearchChange('') }}
             aria-label="Fechar busca"
           >
-            <X size={18} />
+            <X size={20} />
           </button>
         </div>
       )}
 
+      {/* ── Brand ── */}
       <div className="topbar-left">
-        <img src="/logo.png" alt="Zela Belém Logo" className="brand-logo" />
+        <img src="/logo.png" alt="Zela Belém" className="brand-logo" />
         <div>
           <h1 className="brand-title">Zela Belém</h1>
           <p className="brand-subtitle">Sistema colaborativo de problemas urbanos</p>
         </div>
       </div>
 
-      {/* Desktop search bar */}
+      {/* ── Desktop searchbar (hidden on mobile) ── */}
       <div className="searchbar searchbar--desktop">
         <Search size={16} />
         <input
@@ -89,96 +99,138 @@ function TopBar({
         />
       </div>
 
-      <div className="topbar-actions">
-        {/* Mobile: search icon instead of full bar */}
-        <button
-          className="icon-button topbar-search-mobile-btn"
-          onClick={() => setSearchOpen(true)}
-          aria-label="Abrir busca"
-        >
-          <Search size={18} />
+      {/* ── Desktop actions (hidden on mobile) ── */}
+      <div className="topbar-actions topbar-actions--desktop">
+        <button className="icon-button" onClick={onToggleTheme}
+          aria-label={isDark ? 'Tema claro' : 'Tema escuro'}>
+          {isDark ? <Sun size={18} /> : <Moon size={18} />}
         </button>
-
-        <button
-          className="icon-button"
-          onClick={onToggleTheme}
-          aria-label={theme === 'dark' ? 'Mudar para tema claro' : 'Mudar para tema escuro'}
-        >
-          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
-        </button>
-
         <button className="icon-button" aria-label="Notificações">
           <Bell size={18} />
         </button>
-
-        <div className="profile-menu-container" ref={dropdownRef}>
+        <div className="profile-menu-container" ref={menuRef}>
           <button
             className={`profile-button${isAdmin ? ' profile-button--admin' : ''}`}
-            onClick={() => setDropdownOpen((prev) => !prev)}
+            onClick={() => setMenuOpen(p => !p)}
             aria-label="Menu do usuário"
-            aria-expanded={dropdownOpen}
+            aria-expanded={menuOpen}
           >
             {isAdmin ? <ShieldCheck size={18} /> : <UserCircle2 size={18} />}
             <span className="profile-button-name">{userName}</span>
             {isAdmin && <span className="admin-badge-pill">Admin</span>}
           </button>
+          {menuOpen && <DropdownMenu isAdmin={isAdmin} onClose={() => setMenuOpen(false)} onLogout={onLogout} />}
+        </div>
+      </div>
 
-          {dropdownOpen && (
-            <div className="profile-dropdown">
-              <div className="profile-dropdown-header">
-                {isAdmin ? (
-                  <span style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#f59e0b' }}>
-                    <ShieldCheck size={14} /> Administrador
-                  </span>
-                ) : (
-                  'Opções do Usuário'
-                )}
+      {/* ── Mobile action bar (search + hamburger) ── */}
+      <div className="topbar-actions topbar-actions--mobile">
+        <button className="icon-button" onClick={() => setSearchOpen(true)} aria-label="Buscar">
+          <Search size={20} />
+        </button>
+
+        <div className="profile-menu-container" ref={menuRef}>
+          <button
+            className="icon-button topbar-hamburger"
+            onClick={() => setMenuOpen(p => !p)}
+            aria-label="Menu"
+            aria-expanded={menuOpen}
+          >
+            <Menu size={22} />
+          </button>
+
+          {/* Mobile slide-down menu */}
+          {menuOpen && (
+            <div className="mobile-menu-panel" style={{
+              background: overlayBg,
+              borderColor,
+            }}>
+              {/* User row */}
+              <div className="mobile-menu-user" style={{ borderColor }}>
+                <div className="mobile-menu-avatar" style={{
+                  background: isAdmin ? 'rgba(245,158,11,0.15)' : 'rgba(99,102,241,0.15)',
+                  borderColor: isAdmin ? '#f59e0b' : '#6366f1',
+                }}>
+                  {isAdmin ? <ShieldCheck size={20} color="#f59e0b" /> : <UserCircle2 size={20} color="#818cf8" />}
+                </div>
+                <div>
+                  <div style={{ fontWeight: 600, fontSize: 14, color: textPrimary }}>{userName}</div>
+                  <div style={{ fontSize: 11, color: textMuted }}>{isAdmin ? 'Administrador' : 'Cidadão'}</div>
+                </div>
               </div>
 
-              {!isAdmin && (
-                <>
-                  <button
-                    type="button"
-                    className="profile-dropdown-item"
-                    onClick={() => {
-                      setDropdownOpen(false)
-                      alert('Visualização do perfil em desenvolvimento.')
-                    }}
-                  >
-                    <User size={16} />
-                    <span>Meu Perfil</span>
-                  </button>
+              {/* Quick toggles */}
+              <div className="mobile-menu-toggles" style={{ borderColor }}>
+                <button className="mobile-menu-toggle" onClick={() => { onToggleTheme(); setMenuOpen(false) }}
+                  style={{ color: textPrimary }}>
+                  {isDark ? <Sun size={18} color="#f59e0b" /> : <Moon size={18} color="#6366f1" />}
+                  <span>{isDark ? 'Modo Claro' : 'Modo Escuro'}</span>
+                </button>
+                <button className="mobile-menu-toggle" style={{ color: textPrimary }}
+                  onClick={() => setMenuOpen(false)}>
+                  <Bell size={18} color="#34d399" />
+                  <span>Notificações</span>
+                </button>
+              </div>
 
-                  <button
-                    type="button"
-                    className="profile-dropdown-item"
-                    onClick={() => {
-                      setDropdownOpen(false)
-                      alert('Configurações da conta em desenvolvimento.')
-                    }}
-                  >
-                    <Settings size={16} />
-                    <span>Configurações</span>
+              {/* Account actions */}
+              {!isAdmin && (
+                <div style={{ borderTop: `1px solid ${borderColor}`, padding: '6px 4px' }}>
+                  <button className="mobile-menu-item" style={{ color: textPrimary }}
+                    onClick={() => { setMenuOpen(false); alert('Perfil em desenvolvimento.') }}>
+                    <User size={16} /> <span>Meu Perfil</span>
                   </button>
-                </>
+                  <button className="mobile-menu-item" style={{ color: textPrimary }}
+                    onClick={() => { setMenuOpen(false); alert('Configurações em desenvolvimento.') }}>
+                    <Settings size={16} /> <span>Configurações</span>
+                  </button>
+                </div>
               )}
 
-              <button
-                type="button"
-                className="profile-dropdown-item profile-dropdown-item--logout"
-                onClick={() => {
-                  setDropdownOpen(false)
-                  if (onLogout) onLogout()
-                }}
-              >
-                <LogOut size={16} />
-                <span>Sair</span>
-              </button>
+              <div style={{ borderTop: `1px solid ${borderColor}`, padding: '6px 4px' }}>
+                <button className="mobile-menu-item mobile-menu-item--danger"
+                  onClick={() => { setMenuOpen(false); onLogout?.() }}>
+                  <LogOut size={16} /> <span>Sair</span>
+                </button>
+              </div>
             </div>
           )}
         </div>
       </div>
     </header>
+  )
+}
+
+/* ── Desktop dropdown (unchanged) ── */
+function DropdownMenu({
+  isAdmin, onClose, onLogout,
+}: { isAdmin: boolean; onClose: () => void; onLogout?: () => void }) {
+  return (
+    <div className="profile-dropdown">
+      <div className="profile-dropdown-header">
+        {isAdmin
+          ? <span style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#f59e0b' }}>
+              <ShieldCheck size={14} /> Administrador
+            </span>
+          : 'Opções do Usuário'}
+      </div>
+      {!isAdmin && (
+        <>
+          <button type="button" className="profile-dropdown-item"
+            onClick={() => { onClose(); alert('Perfil em desenvolvimento.') }}>
+            <User size={16} /><span>Meu Perfil</span>
+          </button>
+          <button type="button" className="profile-dropdown-item"
+            onClick={() => { onClose(); alert('Configurações em desenvolvimento.') }}>
+            <Settings size={16} /><span>Configurações</span>
+          </button>
+        </>
+      )}
+      <button type="button" className="profile-dropdown-item profile-dropdown-item--logout"
+        onClick={() => { onClose(); onLogout?.() }}>
+        <LogOut size={16} /><span>Sair</span>
+      </button>
+    </div>
   )
 }
 
