@@ -1148,7 +1148,7 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
         }}
       />
 
-      <div style={{ position: 'relative', zIndex: 1 }}>
+      <div className="dashboard-content-layer" style={{ position: 'relative', zIndex: 1 }}>
         <TopBar
           search={search}
           onSearchChange={setSearch}
@@ -1634,18 +1634,6 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
       ) : null}
 
       {/* Detail modal opened when clicking a map pin */}
-      {showExecutiveReport && (
-        <ExecutiveReportModal
-          isOpen={showExecutiveReport}
-          onClose={() => setShowExecutiveReport(false)}
-          occurrences={filteredOccurrences}
-          adminSession={adminSession}
-          activeSecretariatFilter={adminSecretariatFilter}
-          theme={theme}
-          onExportXlsx={handleExportXlsx}
-        />
-      )}
-
       {liveSelectedMapOccurrence && (
         <OccurrenceDetailModal
           occurrence={liveSelectedMapOccurrence}
@@ -1667,6 +1655,18 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
         />
       )}
       </div>
+
+      {showExecutiveReport && (
+        <ExecutiveReportModal
+          isOpen={showExecutiveReport}
+          onClose={() => setShowExecutiveReport(false)}
+          occurrences={filteredOccurrences}
+          adminSession={adminSession}
+          activeSecretariatFilter={adminSecretariatFilter}
+          theme={theme}
+          onExportXlsx={handleExportXlsx}
+        />
+      )}
     </div>
   )
 }

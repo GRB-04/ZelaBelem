@@ -2798,6 +2798,7 @@ textarea {
   /* Oculta toda a interface base do dashboard ao imprimir o dossiê */
   .dashboard > video,
   .dashboard > div:not(.executive-report-overlay),
+  .dashboard-content-layer,
   .page-shell,
   .topbar,
   .floating-actions,
