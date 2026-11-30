@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Send, X, Sparkles, Loader2, Mic, MicOff, CheckCircle2, Navigation, Image as ImageIcon, Trash2 } from 'lucide-react'
+import { Send, X, Sparkles, Loader2, Mic, MicOff, CheckCircle2, Navigation, Paperclip, Trash2 } from 'lucide-react'
 import {
   sendMessageToChatbot,
   mergeDrafts,
@@ -475,7 +475,7 @@ export default function UrbanAssistantChat({
       )}
 
       {/* Input row */}
-      <div className="chat-input-row">
+      <div className="chat-input-row" style={{ alignItems: 'center', gap: 6, padding: '10px 12px 14px' }}>
         <input
           type="file"
           ref={fileInputRef}
@@ -484,57 +484,98 @@ export default function UrbanAssistantChat({
           onChange={handlePhotoSelect}
         />
 
-        <button
-          type="button"
-          onClick={() => fileInputRef.current?.click()}
-          title="Anexar foto do problema (se estiver no local ou na sua rua)"
-          style={{
-            background: photoPreview ? 'rgba(59,130,246,0.2)' : 'rgba(255,255,255,0.06)',
-            border: photoPreview ? '1px solid #3b82f6' : '1px solid rgba(255,255,255,0.12)',
-            color: photoPreview ? '#60a5fa' : '#a1a1aa',
-            borderRadius: 8,
-            width: 36,
-            height: 36,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            cursor: 'pointer',
-            flexShrink: 0,
-            transition: 'all 0.2s',
-          }}
-          disabled={loading}
-        >
-          <ImageIcon size={17} />
-        </button>
-
-        <input
-          className="chat-input"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder={isRecording ? 'Ouvindo...' : 'Digite sua mensagem para o Zé...'}
-          onKeyDown={(e) => { if (e.key === 'Enter') void handleSend() }}
-          disabled={loading || locating}
-        />
-
-        {speechSupported && (
+        <div style={{
+          flex: 1,
+          display: 'flex',
+          alignItems: 'center',
+          background: 'rgba(255,255,255,0.06)',
+          border: '1px solid rgba(255,255,255,0.10)',
+          borderRadius: 20,
+          padding: '2px 8px 2px 12px',
+          gap: 6,
+          minWidth: 0,
+        }}>
           <button
             type="button"
-            className={`chat-mic-button ${isRecording ? 'recording' : ''}`}
-            onClick={toggleRecording}
+            onClick={() => fileInputRef.current?.click()}
+            title="Anexar foto da ocorrência"
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: photoPreview ? '#60a5fa' : '#9ca3af',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: 4,
+              borderRadius: 6,
+              flexShrink: 0,
+            }}
             disabled={loading}
-            aria-label="Usar microfone"
           >
-            {isRecording ? <MicOff size={16} /> : <Mic size={16} />}
+            <Paperclip size={18} />
           </button>
-        )}
+
+          <input
+            className="chat-input"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder={isRecording ? 'Ouvindo...' : 'Mensagem para o Zé...'}
+            onKeyDown={(e) => { if (e.key === 'Enter') void handleSend() }}
+            disabled={loading || locating}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              padding: '10px 4px',
+              outline: 'none',
+              boxShadow: 'none',
+              color: '#ffffff',
+              fontSize: 13,
+              flex: 1,
+              minWidth: 0,
+            }}
+          />
+
+          {speechSupported && (
+            <button
+              type="button"
+              className={`chat-mic-button ${isRecording ? 'recording' : ''}`}
+              onClick={toggleRecording}
+              disabled={loading}
+              aria-label="Usar microfone"
+              style={{
+                width: 30,
+                height: 30,
+                borderRadius: '50%',
+                padding: 0,
+                flexShrink: 0,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              {isRecording ? <MicOff size={15} /> : <Mic size={15} />}
+            </button>
+          )}
+        </div>
 
         <button
           className="chat-send-button"
           onClick={() => void handleSend()}
           aria-label="Enviar"
           disabled={loading || !input.trim() || locating}
+          style={{
+            width: 38,
+            height: 38,
+            borderRadius: '50%',
+            flexShrink: 0,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 0,
+          }}
         >
-          <Send size={16} />
+          <Send size={15} />
         </button>
       </div>
 
