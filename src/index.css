@@ -250,7 +250,7 @@ textarea {
   display: grid;
   grid-template-columns: 420px minmax(0, 1fr);
   gap: 20px;
-  align-items: start;
+  align-items: stretch;
 }
 
 .panel {
@@ -261,6 +261,9 @@ textarea {
   position: relative;
   z-index: 2;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  height: 840px;
 }
 
 .panel-header {
@@ -287,7 +290,8 @@ textarea {
 .occurrence-list {
   padding: 0 12px 18px 16px;
   margin: 0 6px 10px 0;
-  max-height: 760px;
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
   scrollbar-width: thin;
@@ -548,10 +552,16 @@ textarea {
 /* MAP */
 .map-panel-body {
   padding: 0 20px 20px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 
 .map-shell {
-  height: 760px;
+  flex: 1;
+  height: 100%;
+  min-height: 0;
   border-radius: 24px;
   overflow: hidden;
   border: 1px solid rgba(17, 24, 39, 0.06);
@@ -3239,6 +3249,7 @@ textarea {
   /* ── Panel ── */
   .panel {
     border-radius: 16px !important;
+    height: auto !important;
   }
 
   .panel-header {
