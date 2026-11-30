@@ -210,7 +210,41 @@ export default function Login({ onBypass, onAdminLogin }: LoginProps) {
   // ─── Render ───────────────────────────────────────────────────────────────
   return (
     <div style={s.page}>
-      <div style={s.card}>
+      {/* Vídeo de fundo em loop, sem áudio */}
+      <video
+        autoPlay
+        loop
+        muted
+        playsInline
+        style={{
+          position: "fixed",
+          top: 0,
+          left: 0,
+          width: "100%",
+          height: "100%",
+          objectFit: "cover",
+          zIndex: 0,
+          pointerEvents: "none",
+        }}
+      >
+        <source src="/bandeira_para.mp4" type="video/mp4" />
+      </video>
+
+      {/* Camada de escurecimento sobre o vídeo para garantir leitura perfeita do card */}
+      <div
+        style={{
+          position: "fixed",
+          top: 0,
+          left: 0,
+          width: "100%",
+          height: "100%",
+          background: "linear-gradient(rgba(11,11,13,0.55), rgba(11,11,13,0.82))",
+          zIndex: 1,
+          pointerEvents: "none",
+        }}
+      />
+
+      <div style={{ ...s.card, position: "relative", zIndex: 2 }}>
         {/* Logo */}
         <div style={s.logoWrap}>
           <img src="/logo.png" alt="Zela Belém" style={s.logo} />
