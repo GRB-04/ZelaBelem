@@ -1103,18 +1103,57 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
   )
 
   return (
-    <div className={`dashboard ${theme}`}>
-      <TopBar
-        search={search}
-        onSearchChange={setSearch}
-        theme={theme}
-        onToggleTheme={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
-        userName={currentUserName}
-        onLogout={handleLogout}
-        isAdmin={isAdmin}
+    <div className={`dashboard ${theme}`} style={{ position: 'relative' }}>
+      {/* Vídeo de fundo em loop, sem áudio */}
+      <video
+        autoPlay
+        loop
+        muted
+        playsInline
+        style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          width: '100%',
+          height: '100%',
+          objectFit: 'cover',
+          zIndex: 0,
+          pointerEvents: 'none',
+        }}
+      >
+        <source src="/bandeira_para.mp4" type="video/mp4" />
+      </video>
+
+      {/* Camada de escurecimento sobre o vídeo para garantir leitura dos cards */}
+      <div
+        style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          width: '100%',
+          height: '100%',
+          background:
+            theme === 'dark'
+              ? 'linear-gradient(rgba(11, 11, 13, 0.70), rgba(11, 11, 13, 0.88))'
+              : 'linear-gradient(rgba(240, 244, 248, 0.78), rgba(240, 244, 248, 0.88))',
+          zIndex: 0,
+          pointerEvents: 'none',
+          backdropFilter: 'blur(3px)',
+        }}
       />
 
-      <main className="page-shell">
+      <div style={{ position: 'relative', zIndex: 1 }}>
+        <TopBar
+          search={search}
+          onSearchChange={setSearch}
+          theme={theme}
+          onToggleTheme={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
+          userName={currentUserName}
+          onLogout={handleLogout}
+          isAdmin={isAdmin}
+        />
+
+        <main className="page-shell">
         {isAdmin && (
           <div
             className="admin-banner"
@@ -1603,6 +1642,7 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
           theme={theme}
         />
       )}
+      </div>
     </div>
   )
 }

@@ -316,10 +316,7 @@ export default function OccurrenceDetailModal({
               style={{ width: '100%', height: '100%' }}
             >
               <TileLayer
-                url={isDark
-                  ? `https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png?api_key=${stadiaKey}`
-                  : `https://tiles.stadiamaps.com/tiles/alidade_smooth/{z}/{x}/{y}{r}.png?api_key=${stadiaKey}`
-                }
+                url={`https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png?api_key=${stadiaKey}`}
               />
               <Marker position={[occurrence.latitude, occurrence.longitude]} icon={pinIcon} />
             </MapContainer>
@@ -586,10 +583,7 @@ export default function OccurrenceDetailModal({
                 style={{ width: '100%', height: '100%' }}
               >
                 <TileLayer
-                  url={isDark
-                    ? `https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png?api_key=${stadiaKey}`
-                    : `https://tiles.stadiamaps.com/tiles/alidade_smooth/{z}/{x}/{y}{r}.png?api_key=${stadiaKey}`
-                  }
+                  url={`https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png?api_key=${stadiaKey}`}
                 />
                 <Marker position={[occurrence.latitude, occurrence.longitude]} icon={pinIcon} />
               </MapContainer>
