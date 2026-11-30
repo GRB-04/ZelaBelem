@@ -1801,7 +1801,146 @@ textarea {
   background: rgba(255, 69, 58, 0.12) !important;
 }
 
-/* ─── Admin Banner ─────────────────────────────────────────────────────────── */
+/* ─── Admin Status Bar ──────────────────────────────────────────────────────── */
+.admin-status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 16px 0;
+  padding: 8px 16px;
+  border-radius: 16px;
+  background: rgba(20, 20, 25, 0.7);
+  backdrop-filter: blur(15px);
+  -webkit-backdrop-filter: blur(15px);
+  border: 1px solid rgba(245, 158, 11, 0.25);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+}
+
+.dashboard.light .admin-status-bar {
+  background: #ffffff;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
+}
+
+.admin-status-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.admin-status-bar-icon {
+  color: #f59e0b;
+  flex-shrink: 0;
+}
+
+.admin-status-bar-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  min-width: 0;
+}
+
+.admin-status-bar-title {
+  color: #f9fafb;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.dashboard.light .admin-status-bar-title {
+  color: #111827;
+}
+
+.admin-status-bar-sub {
+  color: #f59e0b;
+  font-weight: 600;
+  font-size: 12px;
+}
+
+.admin-status-bar-email {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 12px;
+  background: rgba(245, 158, 11, 0.12);
+  color: #fde047;
+  border: 1px solid rgba(245, 158, 11, 0.3);
+  white-space: nowrap;
+}
+
+.admin-status-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* ─── Admin Filter Tray (Inside Panel) ────────────────────────────────────────── */
+.admin-filter-tray {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  margin-bottom: 14px;
+}
+
+.dashboard.light .admin-filter-tray {
+  background: #f8fafc;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.admin-filter-tray-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.dashboard.light .admin-filter-tray-header {
+  border-bottom-color: rgba(0, 0, 0, 0.06);
+}
+
+/* ─── Admin Quick Status Tabs in Panel Header ────────────────────────────────── */
+.admin-quick-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.citizen-tab-btn.admin-tab-overdue.active {
+  background: rgba(248, 113, 113, 0.2) !important;
+  border-color: rgba(248, 113, 113, 0.5) !important;
+  color: #f87171 !important;
+}
+
+.citizen-tab-btn.admin-tab-analysis.active {
+  background: rgba(251, 191, 36, 0.2) !important;
+  border-color: rgba(251, 191, 36, 0.5) !important;
+  color: #fbbf24 !important;
+}
+
+.citizen-tab-btn.admin-tab-resolved.active {
+  background: rgba(52, 211, 153, 0.2) !important;
+  border-color: rgba(52, 211, 153, 0.5) !important;
+  color: #34d399 !important;
+}
+
+.citizen-tab-btn.has-filter {
+  border-color: rgba(245, 158, 11, 0.45) !important;
+  color: #f59e0b !important;
+}
+
+.admin-btn-secondary.active {
+  background: rgba(129, 140, 248, 0.2) !important;
+  border-color: rgba(129, 140, 248, 0.5) !important;
+  color: #818cf8 !important;
+}
+
+/* Legacy Admin Banner (kept for fallback) */
 .admin-banner {
   margin: 0 0 16px 0;
   padding: 12px 20px;
@@ -3353,62 +3492,58 @@ textarea {
   .occurrence-admin-actions { gap: 4px !important; margin-top: 6px !important; }
   .occurrence-admin-btn { font-size: 11px !important; padding: 4px 8px !important; }
 
-  /* ── Admin Analytics KPI Grid ── */
-  .admin-kpi-grid {
-    display: grid !important;
-    grid-template-columns: 1fr 1fr !important;
-    gap: 8px !important;
-    margin-bottom: 12px !important;
-  }
-
-  .admin-kpi-grid .admin-kpi-card--last {
-    grid-column: 1 / -1 !important;
-  }
-
-  /* ── Admin banner ── */
-  .admin-banner {
-    font-size: 11px !important;
-    padding: 10px 14px !important;
+  /* ── Admin Status Bar Mobile ── */
+  .admin-status-bar {
+    padding: 6px 10px !important;
+    margin-bottom: 8px !important;
     border-radius: 12px !important;
     gap: 6px !important;
   }
-  .admin-banner > div:first-child {
-    gap: 8px !important;
+  .admin-status-bar-sub,
+  .admin-status-bar-email {
+    display: none !important;
   }
-  .admin-banner > div:last-child {
-    display: none !important; /* Esconde email longo no mobile */
+  .admin-status-bar-info {
+    font-size: 11px !important;
+  }
+  .admin-status-bar-actions {
+    gap: 4px !important;
+  }
+  .admin-status-bar-actions .admin-btn-secondary,
+  .admin-status-bar-actions .admin-btn-export {
+    padding: 5px 8px !important;
+    font-size: 11px !important;
+    border-radius: 8px !important;
   }
 
-  /* ── Admin toolbar ── */
-  .admin-toolbar-card {
-    padding: 12px 14px !important;
-    border-radius: 14px !important;
-    gap: 10px !important;
-    margin-bottom: 14px !important;
-  }
-  .admin-filter-grid  {
-    grid-template-columns: 1fr 1fr !important;
-    gap: 8px !important;
-    padding-top: 4px;
-  }
-  .admin-toolbar-header {
-    flex-direction: column !important;
-    align-items: flex-start !important;
-    gap: 10px !important;
-  }
-  .admin-toolbar-actions {
+  /* ── Admin Quick Tabs in Panel Header Mobile ── */
+  .admin-quick-tabs {
     width: 100% !important;
-    display: flex !important;
-    justify-content: space-between !important;
+    overflow-x: auto !important;
+    flex-wrap: nowrap !important;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 4px;
+    gap: 4px !important;
+  }
+  .admin-quick-tabs .citizen-tab-btn {
+    flex-shrink: 0 !important;
+    white-space: nowrap !important;
+    padding: 5px 8px !important;
+    font-size: 11px !important;
+  }
+
+  /* ── Admin Filter Tray Mobile ── */
+  .admin-filter-tray {
+    padding: 10px 12px !important;
+    margin-bottom: 10px !important;
+    border-radius: 12px !important;
+  }
+  .admin-filter-grid {
+    grid-template-columns: 1fr 1fr !important;
     gap: 6px !important;
   }
-  .admin-toolbar-actions > * {
-    flex: 1 !important;
-  }
-  .admin-btn-export,
-  .admin-btn-secondary {
-    justify-content: center !important;
-    padding: 8px 10px !important;
+  .admin-filter-select {
+    padding: 6px 8px !important;
     font-size: 12px !important;
   }
 

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Activity,
   AlertTriangle,
+  BarChart3,
   ClipboardList,
   Clock3,
   ChevronDown,
@@ -18,8 +19,10 @@ import {
   Search,
   Shield,
   ShieldAlert,
+  ShieldCheck,
   SlidersHorizontal,
   X,
+  Zap,
 } from 'lucide-react'
 import TopBar from '../components/TopBar'
 import MetricCard from '../components/MetricCard'
@@ -156,13 +159,9 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
   const [prefilledData, setPrefilledData] = useState<Partial<Occurrence> | Record<string, unknown> | null>(null)
   const [selectedMapOccurrence, setSelectedMapOccurrence] = useState<Occurrence | null>(null)
   const [showExecutiveReport, setShowExecutiveReport] = useState(false)
+  const [showAdminCharts, setShowAdminCharts] = useState(false)
   const [isExportOpen, setIsExportOpen] = useState(false)
-  const [isAdminFiltersOpen, setIsAdminFiltersOpen] = useState(() => {
-    if (typeof window !== 'undefined') {
-      return window.innerWidth > 768
-    }
-    return true
-  })
+  const [isAdminFiltersOpen, setIsAdminFiltersOpen] = useState(false)
   const exportDropdownRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -722,12 +721,23 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
     const topNeighborhood = getTopNeighborhood(occurrences)
     const topCategory = getMostFrequentCategory(occurrences)
 
+    const total = occurrences.length
+    const resolutionRate = total > 0 ? Math.round((resolvedThisMonth / total) * 100) : 0
+    const overdue = occurrences.filter(
+      (o) => o.status !== 'resolvida' && computeSlaStatus(o.slaDeadline, o.status) === 'atrasado'
+    ).length
+    const inAnalysis = occurrences.filter((o) => o.status === 'em análise').length
+
     return {
       active,
       resolvedThisMonth,
       avgDays,
       topNeighborhood,
       topCategory,
+      total,
+      resolutionRate,
+      overdue,
+      inAnalysis,
     }
   }, [occurrences])
 
@@ -1167,326 +1177,175 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
 
         <main className="page-shell">
         {isAdmin && (
-          <div
-            className="admin-banner"
-            style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', justifyContent: 'space-between' }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <Shield size={20} color="#f59e0b" />
-              <div>
-                <div>
-                  Você está no <strong>Modo {adminSession?.roleTitle || 'Administrador'}</strong> &bull;{' '}
-                  <span style={{ color: theme === 'dark' ? '#fef08a' : '#b45309', fontWeight: 600 }}>
-                    {adminSession?.institution || 'Prefeitura Municipal de Belém'}
-                  </span>
-                </div>
-                <div style={{ fontSize: 12, opacity: 0.85, marginTop: 2 }}>
-                  {adminSession?.role === 'fiscal'
-                    ? `Nível Fiscal / Operador: Atualização de status, parecer técnico e resposta oficial.${
-                        adminSession.secretariat ? ` Filtro inicial: ${adminSession.secretariat}.` : ''
-                      } (Exclusão restrita a Gestores)`
-                    : 'Nível Gestor Geral: Acesso integral — roteamento entre secretarias, relatórios, controle de SLA e exclusão.'}
-                </div>
+          <div className="admin-status-bar">
+            <div className="admin-status-bar-left">
+              <Shield size={16} className="admin-status-bar-icon" />
+              <div className="admin-status-bar-info">
+                <span className="admin-status-bar-title">
+                  Modo <strong>{adminSession?.roleTitle || 'Gestor Geral'}</strong>
+                  <span className="admin-status-bar-sub"> &bull; {adminSession?.institution || 'Prefeitura de Belém'}</span>
+                </span>
+                {adminSession?.email && (
+                  <span className="admin-status-bar-email">{adminSession.email}</span>
+                )}
               </div>
             </div>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <span
-                style={{
-                  fontSize: 11,
-                  padding: '3px 8px',
-                  borderRadius: 8,
-                  background: adminSession?.role === 'fiscal' ? 'rgba(59,130,246,0.2)' : 'rgba(245,158,11,0.2)',
-                  color: adminSession?.role === 'fiscal' ? '#93c5fd' : '#fde047',
-                  border: '1px solid currentColor',
-                }}
+
+            <div className="admin-status-bar-actions">
+              <button
+                type="button"
+                onClick={() => setShowAdminCharts((prev) => !prev)}
+                className={`admin-btn-secondary${showAdminCharts ? ' active' : ''}`}
+                title="Visualizar gráficos e indicadores de inteligência urbana"
               >
-                {adminSession?.email}
-              </span>
-            </div>
-          </div>
-        )}
+                <BarChart3 size={13} />
+                <span>{showAdminCharts ? 'Ocultar Gráficos' : 'Gráficos & BI'}</span>
+              </button>
 
-        {isAdmin ? (
-          <AdminAnalytics occurrences={occurrences} theme={theme} />
-        ) : (
-          <div className="metrics-grid">
-            <MetricCard
-              title="Ocorrências ativas"
-              value={metrics.active}
-              subtitle="Ainda não resolvidas"
-              icon={<Activity size={18} />}
-            />
-            <MetricCard
-              title="Resolvidas no mês"
-              value={metrics.resolvedThisMonth}
-              subtitle="Acompanhamento mensal"
-              icon={<ShieldAlert size={18} />}
-            />
-            <MetricCard
-              title="Tempo médio"
-              value={`${metrics.avgDays} dias`}
-              subtitle="Estimativa de resolução"
-              icon={<Clock3 size={18} />}
-            />
-            <MetricCard
-              title="Bairro com mais ocorrências"
-              value={metrics.topNeighborhood}
-              subtitle="Maior concentração"
-              icon={<MapPinned size={18} />}
-            />
-            <MetricCard
-              title="Categoria mais frequente"
-              value={metrics.topCategory}
-              subtitle="Problema dominante"
-              icon={<AlertTriangle size={18} />}
-            />
-          </div>
-        )}
-
-        {isAdmin && (
-          <div className="admin-toolbar-card">
-            <div className="admin-toolbar-header">
-              <div className="admin-toolbar-title-wrap">
-                <SlidersHorizontal size={16} className="admin-toolbar-icon" />
-                <span className="admin-toolbar-title">Painel de Gestão, Roteamento & Filtros Avançados</span>
-                <span className="admin-toolbar-badge">Exclusivo Admin</span>
-              </div>
-              <div className="admin-toolbar-actions">
+              {/* Menu de Exportação Unificado (PDF, Excel, CSV) */}
+              <div className="admin-export-dropdown-wrap" ref={exportDropdownRef}>
                 <button
                   type="button"
-                  onClick={() => setIsAdminFiltersOpen((prev) => !prev)}
-                  className="admin-btn-secondary"
-                  title="Ocultar/Exibir opções de filtro"
+                  onClick={() => setIsExportOpen((prev) => !prev)}
+                  className="admin-btn-export"
+                  title="Exportar dados e relatórios"
+                  aria-expanded={isExportOpen}
                 >
-                  <SlidersHorizontal size={13} />
-                  <span>{isAdminFiltersOpen ? 'Ocultar Filtros' : 'Filtros'}</span>
-                  {hasActiveAdminFilters && !isAdminFiltersOpen && (
-                    <span className="admin-filter-pill" style={{ marginLeft: 4, padding: '1px 6px', fontSize: 10 }}>
-                      Ativos
-                    </span>
-                  )}
+                  <Download size={13} />
+                  <span>Exportar ({filteredOccurrences.length})</span>
+                  <ChevronDown size={12} />
                 </button>
-                {hasActiveAdminFilters && (
-                  <button
-                    type="button"
-                    onClick={handleResetAdminFilters}
-                    className="admin-btn-secondary"
-                    title="Limpar todos os filtros"
-                  >
-                    <RotateCcw size={12} /> Limpar
-                  </button>
+
+                {isExportOpen && (
+                  <div className="admin-export-menu" role="menu">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsExportOpen(false)
+                        setShowExecutiveReport(true)
+                      }}
+                      className="admin-export-menu-item"
+                      role="menuitem"
+                    >
+                      <FileText size={16} className="admin-export-menu-icon" style={{ color: '#818cf8' }} />
+                      <div className="admin-export-menu-text">
+                        <span className="admin-export-menu-title">Relatório Executivo em PDF</span>
+                        <span className="admin-export-menu-desc">Dossiê oficial com gráficos, indicadores e assinaturas</span>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsExportOpen(false)
+                        handleExportXlsx()
+                      }}
+                      className="admin-export-menu-item"
+                      role="menuitem"
+                    >
+                      <FileSpreadsheet size={16} className="admin-export-menu-icon" style={{ color: '#34d399' }} />
+                      <div className="admin-export-menu-text">
+                        <span className="admin-export-menu-title">Planilha Excel (.xlsx)</span>
+                        <span className="admin-export-menu-desc">Colunas ajustadas, sem corte de texto e acentuação corrigida</span>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsExportOpen(false)
+                        handleExportCsv()
+                      }}
+                      className="admin-export-menu-item"
+                      role="menuitem"
+                    >
+                      <Download size={16} className="admin-export-menu-icon" style={{ color: '#60a5fa' }} />
+                      <div className="admin-export-menu-text">
+                        <span className="admin-export-menu-title">Arquivo CSV (.csv)</span>
+                        <span className="admin-export-menu-desc">Padrão para importação em outros sistemas</span>
+                      </div>
+                    </button>
+                  </div>
                 )}
-                {/* Menu de Exportação Unificado (PDF, Excel, CSV) */}
-                <div className="admin-export-dropdown-wrap" ref={exportDropdownRef}>
-                  <button
-                    type="button"
-                    onClick={() => setIsExportOpen((prev) => !prev)}
-                    className="admin-btn-export"
-                    title="Exportar dados e relatórios"
-                    aria-expanded={isExportOpen}
-                  >
-                    <Download size={13} /> Exportar ({filteredOccurrences.length}) <ChevronDown size={12} />
-                  </button>
-
-                  {isExportOpen && (
-                    <div className="admin-export-menu" role="menu">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsExportOpen(false)
-                          setShowExecutiveReport(true)
-                        }}
-                        className="admin-export-menu-item"
-                        role="menuitem"
-                      >
-                        <FileText size={16} className="admin-export-menu-icon" style={{ color: '#818cf8' }} />
-                        <div className="admin-export-menu-text">
-                          <span className="admin-export-menu-title">Relatório Executivo em PDF</span>
-                          <span className="admin-export-menu-desc">Dossiê oficial com gráficos, indicadores e assinaturas</span>
-                        </div>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsExportOpen(false)
-                          handleExportXlsx()
-                        }}
-                        className="admin-export-menu-item"
-                        role="menuitem"
-                      >
-                        <FileSpreadsheet size={16} className="admin-export-menu-icon" style={{ color: '#34d399' }} />
-                        <div className="admin-export-menu-text">
-                          <span className="admin-export-menu-title">Planilha Excel (.xlsx)</span>
-                          <span className="admin-export-menu-desc">Colunas ajustadas, sem corte de texto e acentuação corrigida</span>
-                        </div>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsExportOpen(false)
-                          handleExportCsv()
-                        }}
-                        className="admin-export-menu-item"
-                        role="menuitem"
-                      >
-                        <Download size={16} className="admin-export-menu-icon" style={{ color: '#60a5fa' }} />
-                        <div className="admin-export-menu-text">
-                          <span className="admin-export-menu-title">Arquivo CSV (.csv)</span>
-                          <span className="admin-export-menu-desc">Padrão para importação em outros sistemas</span>
-                        </div>
-                      </button>
-                    </div>
-                  )}
-                </div>
               </div>
             </div>
-
-            {isAdminFiltersOpen && (
-              <div className="admin-filter-grid">
-                {/* Secretaria Responsável */}
-                <div className="admin-filter-field">
-                  <label className="admin-filter-label">Secretaria Responsável</label>
-                  <select
-                    value={adminSecretariatFilter}
-                    onChange={(e) => setAdminSecretariatFilter(e.target.value)}
-                    className="admin-filter-select"
-                  >
-                    <option value="todas">Todas as secretarias</option>
-                    {SECRETARIATS.map((sec) => (
-                      <option key={sec} value={sec}>
-                        {SECRETARIAT_LABELS[sec]}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Status */}
-                <div className="admin-filter-field">
-                  <label className="admin-filter-label">Status</label>
-                  <select
-                    value={adminStatusFilter}
-                    onChange={(e) => setAdminStatusFilter(e.target.value as 'todos' | Occurrence['status'])}
-                    className="admin-filter-select"
-                  >
-                    <option value="todos">Todos os status</option>
-                    <option value="aberta">Aberta</option>
-                    <option value="em análise">Em análise</option>
-                    <option value="resolvida">Resolvida</option>
-                  </select>
-                </div>
-
-                {/* Prazo SLA */}
-                <div className="admin-filter-field">
-                  <label className="admin-filter-label">Prazo (SLA)</label>
-                  <select
-                    value={adminSlaFilter}
-                    onChange={(e) => setAdminSlaFilter(e.target.value as 'todos' | SlaStatus)}
-                    className="admin-filter-select"
-                  >
-                    <option value="todos">Todos os prazos</option>
-                    <option value="atrasado">Em atraso</option>
-                    <option value="proximo">Próximo do limite</option>
-                    <option value="no_prazo">No prazo</option>
-                  </select>
-                </div>
-
-                {/* Severidade */}
-                <div className="admin-filter-field">
-                  <label className="admin-filter-label">Severidade</label>
-                  <select
-                    value={adminSeverityFilter}
-                    onChange={(e) => setAdminSeverityFilter(e.target.value as 'todas' | Occurrence['severity'])}
-                    className="admin-filter-select"
-                  >
-                    <option value="todas">Todas as severidades</option>
-                    <option value="alta">Alta</option>
-                    <option value="média">Média</option>
-                    <option value="baixa">Baixa</option>
-                  </select>
-                </div>
-
-                {/* Bairro */}
-                <div className="admin-filter-field">
-                  <label className="admin-filter-label">Bairro</label>
-                  <select
-                    value={adminNeighborhoodFilter}
-                    onChange={(e) => setAdminNeighborhoodFilter(e.target.value)}
-                    className="admin-filter-select"
-                  >
-                    <option value="todos">Todos os bairros</option>
-                    {availableNeighborhoods.map((n) => (
-                      <option key={n} value={n}>
-                        {n}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Categoria */}
-                <div className="admin-filter-field">
-                  <label className="admin-filter-label">Categoria</label>
-                  <select
-                    value={adminCategoryFilter}
-                    onChange={(e) => setAdminCategoryFilter(e.target.value)}
-                    className="admin-filter-select"
-                  >
-                    <option value="todas">Todas as categorias</option>
-                    {availableCategories.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Ordenação */}
-                <div className="admin-filter-field">
-                  <label className="admin-filter-label">Ordenar por</label>
-                  <select
-                    value={adminSortBy}
-                    onChange={(e) => setAdminSortBy(e.target.value as 'recentes' | 'antigas' | 'apoios')}
-                    className="admin-filter-select"
-                  >
-                    <option value="recentes">Mais recentes</option>
-                    <option value="apoios">Mais apoiadas</option>
-                    <option value="antigas">Mais antigas</option>
-                  </select>
-                </div>
-              </div>
-            )}
-
-            {hasActiveAdminFilters && (
-              <div className="admin-filter-active-summary">
-                <span>Filtrando por: </span>
-                {adminSecretariatFilter !== 'todas' && (
-                  <span className="admin-filter-pill">Secretaria: {adminSecretariatFilter}</span>
-                )}
-                {adminStatusFilter !== 'todos' && (
-                  <span className="admin-filter-pill">Status: {adminStatusFilter}</span>
-                )}
-                {adminSlaFilter !== 'todos' && (
-                  <span className="admin-filter-pill">SLA: {SLA_STATUS_LABELS[adminSlaFilter]}</span>
-                )}
-                {adminSeverityFilter !== 'todas' && (
-                  <span className="admin-filter-pill">Severidade: {adminSeverityFilter}</span>
-                )}
-                {adminNeighborhoodFilter !== 'todos' && (
-                  <span className="admin-filter-pill">Bairro: {adminNeighborhoodFilter}</span>
-                )}
-                {adminCategoryFilter !== 'todas' && (
-                  <span className="admin-filter-pill">Categoria: {adminCategoryFilter}</span>
-                )}
-                {adminSortBy !== 'recentes' && (
-                  <span className="admin-filter-pill">Ordem: {adminSortBy}</span>
-                )}
-                <span className="admin-filter-count">
-                  ({filteredOccurrences.length} de {occurrences.length} encontradas)
-                </span>
-              </div>
-            )}
           </div>
+        )}
+
+        {/* Unified Metrics Grid: same responsive layout for citizen and admin */}
+        <div className="metrics-grid">
+          {isAdmin ? (
+            <>
+              <MetricCard
+                title="Total na base"
+                value={metrics.total}
+                subtitle="Ocorrências registradas"
+                icon={<Activity size={18} />}
+              />
+              <MetricCard
+                title="Taxa de resolução"
+                value={`${metrics.resolutionRate}%`}
+                subtitle={`${metrics.resolvedThisMonth} concluídas`}
+                icon={<ShieldCheck size={18} />}
+              />
+              <MetricCard
+                title="Em atraso (SLA)"
+                value={metrics.overdue}
+                subtitle="Prazo limite vencido"
+                icon={<Clock3 size={18} />}
+              />
+              <MetricCard
+                title="Em análise técnica"
+                value={metrics.inAnalysis}
+                subtitle="Secretarias atuando"
+                icon={<FileText size={18} />}
+              />
+              <MetricCard
+                title="Tempo médio"
+                value={`${metrics.avgDays} dias`}
+                subtitle="Estimativa de resolução"
+                icon={<Zap size={18} />}
+              />
+            </>
+          ) : (
+            <>
+              <MetricCard
+                title="Ocorrências ativas"
+                value={metrics.active}
+                subtitle="Ainda não resolvidas"
+                icon={<Activity size={18} />}
+              />
+              <MetricCard
+                title="Resolvidas no mês"
+                value={metrics.resolvedThisMonth}
+                subtitle="Acompanhamento mensal"
+                icon={<ShieldAlert size={18} />}
+              />
+              <MetricCard
+                title="Tempo médio"
+                value={`${metrics.avgDays} dias`}
+                subtitle="Estimativa de resolução"
+                icon={<Clock3 size={18} />}
+              />
+              <MetricCard
+                title="Bairro com mais ocorrências"
+                value={metrics.topNeighborhood}
+                subtitle="Maior concentração"
+                icon={<MapPinned size={18} />}
+              />
+              <MetricCard
+                title="Categoria mais frequente"
+                value={metrics.topCategory}
+                subtitle="Problema dominante"
+                icon={<AlertTriangle size={18} />}
+              />
+            </>
+          )}
+        </div>
+
+        {/* Collapsible Analytics Charts */}
+        {isAdmin && showAdminCharts && (
+          <AdminAnalytics occurrences={occurrences} theme={theme} onClose={() => setShowAdminCharts(false)} />
         )}
 
         {/* Mobile view tabs - only visible on mobile via CSS */}
@@ -1519,7 +1378,7 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
                 </p>
               </div>
 
-              {!isAdmin && (
+              {!isAdmin ? (
                 <div className="citizen-tabs">
                   <button
                     type="button"
@@ -1538,8 +1397,258 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
                     Minhas Demandas ({myDemands.length})
                   </button>
                 </div>
+              ) : (
+                <div className="citizen-tabs admin-quick-tabs">
+                  <button
+                    type="button"
+                    className={`citizen-tab-btn${adminStatusFilter === 'todos' && adminSlaFilter === 'todos' ? ' active' : ''}`}
+                    onClick={() => {
+                      setAdminStatusFilter('todos')
+                      setAdminSlaFilter('todos')
+                    }}
+                  >
+                    <ListFilter size={13} />
+                    Todas ({occurrences.length})
+                  </button>
+                  <button
+                    type="button"
+                    className={`citizen-tab-btn${adminSlaFilter === 'atrasado' ? ' active admin-tab-overdue' : ''}`}
+                    onClick={() => {
+                      setAdminSlaFilter((prev) => (prev === 'atrasado' ? 'todos' : 'atrasado'))
+                    }}
+                    title="Filtrar ocorrências em atraso de SLA"
+                  >
+                    <Clock3 size={13} />
+                    Atrasadas ({metrics.overdue})
+                  </button>
+                  <button
+                    type="button"
+                    className={`citizen-tab-btn${adminStatusFilter === 'em análise' ? ' active admin-tab-analysis' : ''}`}
+                    onClick={() => {
+                      setAdminStatusFilter((prev) => (prev === 'em análise' ? 'todos' : 'em análise'))
+                    }}
+                    title="Filtrar ocorrências em análise"
+                  >
+                    <FileText size={13} />
+                    Em análise ({metrics.inAnalysis})
+                  </button>
+                  <button
+                    type="button"
+                    className={`citizen-tab-btn${adminStatusFilter === 'resolvida' ? ' active admin-tab-resolved' : ''}`}
+                    onClick={() => {
+                      setAdminStatusFilter((prev) => (prev === 'resolvida' ? 'todos' : 'resolvida'))
+                    }}
+                    title="Filtrar ocorrências resolvidas"
+                  >
+                    <ShieldCheck size={13} />
+                    Resolvidas ({metrics.resolvedThisMonth})
+                  </button>
+                  <button
+                    type="button"
+                    className={`citizen-tab-btn${isAdminFiltersOpen ? ' active' : ''}${hasActiveAdminFilters ? ' has-filter' : ''}`}
+                    onClick={() => setIsAdminFiltersOpen((prev) => !prev)}
+                    title="Filtros avançados (Secretaria, Severidade, Bairro, Categoria)"
+                  >
+                    <SlidersHorizontal size={13} />
+                    Filtros {hasActiveAdminFilters ? '•' : ''}
+                  </button>
+                </div>
               )}
             </div>
+
+            {/* Admin Advanced Filter Tray (Collapsible) */}
+            {isAdmin && isAdminFiltersOpen && (
+              <div className="admin-filter-tray">
+                <div className="admin-filter-tray-header">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <SlidersHorizontal size={14} color="#f59e0b" />
+                    <span style={{ fontSize: 13, fontWeight: 700 }}>Filtros Avançados</span>
+                  </div>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    {hasActiveAdminFilters && (
+                      <button
+                        type="button"
+                        onClick={handleResetAdminFilters}
+                        className="admin-btn-secondary"
+                        style={{ padding: '3px 8px', fontSize: 11 }}
+                      >
+                        <RotateCcw size={11} /> Limpar
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setIsAdminFiltersOpen(false)}
+                      className="admin-btn-secondary"
+                      style={{ padding: '3px 8px', fontSize: 11 }}
+                    >
+                      <X size={11} /> Fechar
+                    </button>
+                  </div>
+                </div>
+
+                <div className="admin-filter-grid">
+                  {/* Secretaria Responsável */}
+                  <div className="admin-filter-field">
+                    <label className="admin-filter-label">Secretaria Responsável</label>
+                    <select
+                      value={adminSecretariatFilter}
+                      onChange={(e) => setAdminSecretariatFilter(e.target.value)}
+                      className="admin-filter-select"
+                    >
+                      <option value="todas">Todas as secretarias</option>
+                      {SECRETARIATS.map((sec) => (
+                        <option key={sec} value={sec}>
+                          {SECRETARIAT_LABELS[sec]}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Status */}
+                  <div className="admin-filter-field">
+                    <label className="admin-filter-label">Status</label>
+                    <select
+                      value={adminStatusFilter}
+                      onChange={(e) => setAdminStatusFilter(e.target.value as 'todos' | Occurrence['status'])}
+                      className="admin-filter-select"
+                    >
+                      <option value="todos">Todos os status</option>
+                      <option value="aberta">Aberta</option>
+                      <option value="em análise">Em análise</option>
+                      <option value="resolvida">Resolvida</option>
+                    </select>
+                  </div>
+
+                  {/* Prazo SLA */}
+                  <div className="admin-filter-field">
+                    <label className="admin-filter-label">Prazo (SLA)</label>
+                    <select
+                      value={adminSlaFilter}
+                      onChange={(e) => setAdminSlaFilter(e.target.value as 'todos' | SlaStatus)}
+                      className="admin-filter-select"
+                    >
+                      <option value="todos">Todos os prazos</option>
+                      <option value="atrasado">Em atraso</option>
+                      <option value="proximo">Próximo do limite</option>
+                      <option value="no_prazo">No prazo</option>
+                    </select>
+                  </div>
+
+                  {/* Severidade */}
+                  <div className="admin-filter-field">
+                    <label className="admin-filter-label">Severidade</label>
+                    <select
+                      value={adminSeverityFilter}
+                      onChange={(e) => setAdminSeverityFilter(e.target.value as 'todas' | Occurrence['severity'])}
+                      className="admin-filter-select"
+                    >
+                      <option value="todas">Todas as severidades</option>
+                      <option value="alta">Alta</option>
+                      <option value="média">Média</option>
+                      <option value="baixa">Baixa</option>
+                    </select>
+                  </div>
+
+                  {/* Bairro */}
+                  <div className="admin-filter-field">
+                    <label className="admin-filter-label">Bairro</label>
+                    <select
+                      value={adminNeighborhoodFilter}
+                      onChange={(e) => setAdminNeighborhoodFilter(e.target.value)}
+                      className="admin-filter-select"
+                    >
+                      <option value="todos">Todos os bairros</option>
+                      {availableNeighborhoods.map((n) => (
+                        <option key={n} value={n}>
+                          {n}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Categoria */}
+                  <div className="admin-filter-field">
+                    <label className="admin-filter-label">Categoria</label>
+                    <select
+                      value={adminCategoryFilter}
+                      onChange={(e) => setAdminCategoryFilter(e.target.value)}
+                      className="admin-filter-select"
+                    >
+                      <option value="todas">Todas as categorias</option>
+                      {availableCategories.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Ordenação */}
+                  <div className="admin-filter-field">
+                    <label className="admin-filter-label">Ordenar por</label>
+                    <select
+                      value={adminSortBy}
+                      onChange={(e) => setAdminSortBy(e.target.value as 'recentes' | 'antigas' | 'apoios')}
+                      className="admin-filter-select"
+                    >
+                      <option value="recentes">Mais recentes</option>
+                      <option value="apoios">Mais apoiadas</option>
+                      <option value="antigas">Mais antigas</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Active filters summary */}
+            {isAdmin && hasActiveAdminFilters && (
+              <div className="admin-filter-active-summary" style={{ margin: '6px 0 10px 0' }}>
+                <span style={{ fontSize: 11, opacity: 0.8 }}>Filtros ativos:</span>
+                {adminSecretariatFilter !== 'todas' && (
+                  <button type="button" className="admin-filter-pill" onClick={() => setAdminSecretariatFilter('todas')}>
+                    Secretaria: {adminSecretariatFilter} &times;
+                  </button>
+                )}
+                {adminStatusFilter !== 'todos' && (
+                  <button type="button" className="admin-filter-pill" onClick={() => setAdminStatusFilter('todos')}>
+                    Status: {adminStatusFilter} &times;
+                  </button>
+                )}
+                {adminSlaFilter !== 'todos' && (
+                  <button type="button" className="admin-filter-pill" onClick={() => setAdminSlaFilter('todos')}>
+                    SLA: {SLA_STATUS_LABELS[adminSlaFilter]} &times;
+                  </button>
+                )}
+                {adminSeverityFilter !== 'todas' && (
+                  <button type="button" className="admin-filter-pill" onClick={() => setAdminSeverityFilter('todas')}>
+                    Severidade: {adminSeverityFilter} &times;
+                  </button>
+                )}
+                {adminNeighborhoodFilter !== 'todos' && (
+                  <button type="button" className="admin-filter-pill" onClick={() => setAdminNeighborhoodFilter('todos')}>
+                    Bairro: {adminNeighborhoodFilter} &times;
+                  </button>
+                )}
+                {adminCategoryFilter !== 'todas' && (
+                  <button type="button" className="admin-filter-pill" onClick={() => setAdminCategoryFilter('todas')}>
+                    Categoria: {adminCategoryFilter} &times;
+                  </button>
+                )}
+                {adminSortBy !== 'recentes' && (
+                  <button type="button" className="admin-filter-pill" onClick={() => setAdminSortBy('recentes')}>
+                    Ordem: {adminSortBy} &times;
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleResetAdminFilters}
+                  className="admin-filter-pill"
+                  style={{ background: 'rgba(239, 68, 68, 0.15)', borderColor: 'rgba(239, 68, 68, 0.4)', color: '#f87171' }}
+                >
+                  Limpar todos
+                </button>
+              </div>
+            )}
 
             {/* Protocol quick lookup bar */}
             <div className="protocol-search-wrap">

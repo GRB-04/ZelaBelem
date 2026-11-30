@@ -14,31 +14,25 @@ import {
   Line,
   CartesianGrid,
 } from 'recharts'
-import { BarChart3, ChevronDown, ChevronUp } from 'lucide-react'
+import { BarChart3, X } from 'lucide-react'
 import type { Occurrence } from '../types/occurrence'
-import { computeSlaStatus } from '../lib/protocol'
 
 interface AdminAnalyticsProps {
   occurrences: Occurrence[]
   theme?: 'light' | 'dark'
+  onClose?: () => void
 }
 
 const COLORS = ['#818cf8', '#34d399', '#fbbf24', '#f87171', '#60a5fa', '#a78bfa', '#fb923c', '#4ade80']
 
-export default function AdminAnalytics({ occurrences, theme = 'dark' }: AdminAnalyticsProps) {
-  const [collapsed, setCollapsed] = useState(() => {
-    if (typeof window !== 'undefined') {
-      return window.innerWidth <= 768
-    }
-    return false
-  })
+export default function AdminAnalytics({ occurrences, theme = 'dark', onClose }: AdminAnalyticsProps) {
   const [referenceNow] = useState(() => Date.now())
   const isDark = theme === 'dark'
   const textColor = isDark ? '#d4d4df' : '#374151'
   const mutedColor = isDark ? '#9ca3af' : '#6b7280'
-  const bg = isDark ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.92)'
-  const border = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)'
-  const gridStroke = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)'
+  const bg = isDark ? 'rgba(20, 20, 25, 0.7)' : 'rgba(255, 255, 255, 0.95)'
+  const border = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.08)'
+  const gridStroke = isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.06)'
   const tooltipStyle = {
     background: isDark ? '#1a1a24' : '#ffffff',
     border: `1px solid ${border}`,
@@ -46,41 +40,6 @@ export default function AdminAnalytics({ occurrences, theme = 'dark' }: AdminAna
     fontSize: 12,
     color: textColor,
   }
-
-  const kpis = useMemo(() => {
-    const total = occurrences.length
-    const resolvedList = occurrences.filter((o) => o.status === 'resolvida')
-    const resolved = resolvedList.length
-    const resolutionRate = total > 0 ? Math.round((resolved / total) * 100) : 0
-
-    const overdue = occurrences.filter(
-      (o) =>
-        o.status !== 'resolvida' &&
-        computeSlaStatus(o.slaDeadline, o.status, referenceNow) === 'atrasado'
-    ).length
-
-    const avgDays =
-      resolvedList.length > 0
-        ? Math.max(
-            1,
-            Math.round(
-              resolvedList.reduce((sum, o) => {
-                const created = new Date(o.createdAt).getTime()
-                const resolvedEvent = o.timeline?.find(
-                  (t) =>
-                    t.description.toLowerCase().includes('resolvida') ||
-                    t.description.toLowerCase().includes('concluída')
-                )
-                const endMs = resolvedEvent ? new Date(resolvedEvent.date).getTime() : referenceNow
-                return sum + Math.max(1, (endMs - created) / (1000 * 60 * 60 * 24))
-              }, 0) / resolvedList.length
-            )
-          )
-        : 0
-
-    const inAnalysis = occurrences.filter((o) => o.status === 'em análise').length
-    return { total, resolved, resolutionRate, overdue, avgDays, inAnalysis }
-  }, [occurrences, referenceNow])
 
   // Top 8 bairros por ocorrências pendentes
   const neighborhoodData = useMemo(() => {
@@ -168,87 +127,37 @@ export default function AdminAnalytics({ occurrences, theme = 'dark' }: AdminAna
   const panelStyle: React.CSSProperties = {
     background: bg,
     border: `1px solid ${border}`,
-    borderRadius: 14,
+    borderRadius: 16,
     padding: '16px 18px',
-  }
-
-  const kpiCardStyle: React.CSSProperties = {
-    background: bg,
-    border: `1px solid ${border}`,
-    borderRadius: 12,
-    padding: '14px 16px',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: 4,
+    boxShadow: isDark ? '0 12px 32px rgba(0,0,0,0.4)' : '0 8px 24px rgba(0,0,0,0.04)',
+    backdropFilter: 'blur(15px)',
+    WebkitBackdropFilter: 'blur(15px)',
   }
 
   return (
-    <section style={{ display: 'flex', flexDirection: 'column', gap: 16, marginBottom: 22 }}>
+    <section className="admin-analytics-section" style={{ display: 'flex', flexDirection: 'column', gap: 14, marginBottom: 20 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <BarChart3 size={18} color="#818cf8" />
-          <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: textColor }}>
-            Indicadores de Gestão & Analytics
+          <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: textColor }}>
+            Inteligência Urbana & Analytics
           </h2>
         </div>
-        <button
-          type="button"
-          onClick={() => setCollapsed((prev) => !prev)}
-          className="admin-btn-secondary"
-        >
-          {collapsed ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
-          {collapsed ? 'Expandir gráficos' : 'Recolher gráficos'}
-        </button>
-      </div>
-
-      {/* KPI Cards */}
-      <div className="admin-kpi-grid">
-        <div style={kpiCardStyle}>
-          <span style={{ fontSize: 11, color: mutedColor, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            Total de registros
-          </span>
-          <span style={{ fontSize: 24, fontWeight: 700, color: '#818cf8' }}>{kpis.total}</span>
-          <span style={{ fontSize: 10, color: mutedColor }}>ocorrências na base</span>
-        </div>
-
-        <div style={kpiCardStyle}>
-          <span style={{ fontSize: 11, color: mutedColor, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            Taxa de resolução
-          </span>
-          <span style={{ fontSize: 24, fontWeight: 700, color: '#34d399' }}>{kpis.resolutionRate}%</span>
-          <span style={{ fontSize: 10, color: mutedColor }}>{kpis.resolved} concluídas</span>
-        </div>
-
-        <div style={kpiCardStyle}>
-          <span style={{ fontSize: 11, color: mutedColor, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            Em atraso (SLA)
-          </span>
-          <span style={{ fontSize: 24, fontWeight: 700, color: kpis.overdue > 0 ? '#f87171' : '#34d399' }}>
-            {kpis.overdue}
-          </span>
-          <span style={{ fontSize: 10, color: mutedColor }}>prazo vencido</span>
-        </div>
-
-        <div style={kpiCardStyle}>
-          <span style={{ fontSize: 11, color: mutedColor, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            Em análise
-          </span>
-          <span style={{ fontSize: 24, fontWeight: 700, color: '#fbbf24' }}>{kpis.inAnalysis}</span>
-          <span style={{ fontSize: 10, color: mutedColor }}>atendimento técnico</span>
-        </div>
-
-        <div style={kpiCardStyle} className="admin-kpi-card--last">
-          <span style={{ fontSize: 11, color: mutedColor, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            Tempo médio
-          </span>
-          <span style={{ fontSize: 24, fontWeight: 700, color: '#60a5fa' }}>{kpis.avgDays}d</span>
-          <span style={{ fontSize: 10, color: mutedColor }}>para resolução</span>
-        </div>
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            className="admin-btn-secondary"
+            title="Fechar painel de gráficos"
+          >
+            <X size={14} />
+            <span>Ocultar gráficos</span>
+          </button>
+        )}
       </div>
 
       {/* Charts Grid */}
-      {!collapsed && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 14 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 14 }}>
           {/* 1. Bar chart: Top bairros pendentes */}
           <div style={panelStyle}>
             <p style={{ fontSize: 12, fontWeight: 700, color: textColor, margin: '0 0 12px 0', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
@@ -359,7 +268,6 @@ export default function AdminAnalytics({ occurrences, theme = 'dark' }: AdminAna
             </ResponsiveContainer>
           </div>
         </div>
-      )}
-    </section>
-  )
-}
+      </section>
+    )
+  }
