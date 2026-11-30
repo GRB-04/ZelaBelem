@@ -3090,34 +3090,43 @@ textarea {
 
   /* ── TopBar ── */
   .topbar {
-    padding: 6px 12px !important;
-    gap: 0 !important;
+    padding: 10px 14px !important;
+    gap: 10px !important;
     position: relative !important;
+    display: flex !important;
     align-items: center !important;
-    min-height: 52px !important;
+    justify-content: space-between !important;
+    min-height: 58px !important;
   }
 
   .topbar-left {
     display: flex !important;
     align-items: center !important;
-    gap: 8px !important;
+    gap: 10px !important;
     flex: 1 !important;
     min-width: 0 !important;
   }
 
-  /* Logo ZELA: fundo branco com border-radius */
+  /* Logo ZELA: fundo branco com cantos arredondados e borda sutil */
   .brand-logo {
-    width: 38px !important;
-    height: 38px !important;
+    width: 40px !important;
+    height: 40px !important;
     border-radius: 10px !important;
     object-fit: contain !important;
-    background: #fff !important;
-    padding: 2px !important;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.18) !important;
+    background: #ffffff !important;
+    padding: 3px !important;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.2) !important;
     flex-shrink: 0 !important;
+    display: block !important;
   }
 
-  .brand-title { font-size: 15px !important; margin: 0 !important; font-weight: 700 !important; }
+  .brand-title {
+    font-size: 16px !important;
+    margin: 0 !important;
+    font-weight: 700 !important;
+    line-height: 1.2 !important;
+    white-space: nowrap !important;
+  }
   .brand-subtitle { display: none !important; }
 
   /* hide desktop elements */
@@ -3129,16 +3138,19 @@ textarea {
   .topbar-actions--mobile {
     display: flex !important;
     align-items: center !important;
-    gap: 6px !important;
+    gap: 8px !important;
     flex-shrink: 0 !important;
   }
 
   /* icon-button smaller */
   .icon-button {
-    width: 36px !important;
-    height: 36px !important;
-    border-radius: 10px !important;
-    min-width: 36px !important;
+    width: 40px !important;
+    height: 40px !important;
+    border-radius: 12px !important;
+    min-width: 40px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
   }
 
   /* ── Page shell ── */
