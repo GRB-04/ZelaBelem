@@ -333,24 +333,45 @@ export default function ExecutiveReportModal({
               <div className="executive-chart-box">
                 <h3 className="executive-chart-title">Distribuição por Categoria de Serviço</h3>
                 <div className="executive-chart-wrapper">
-                  <ResponsiveContainer width="100%" height={190}>
+                  <ResponsiveContainer width="100%" height={210}>
                     <PieChart margin={{ top: 0, bottom: 0 }}>
                       <Pie
                         data={categoryData}
                         dataKey="value"
                         nameKey="name"
                         cx="50%"
-                        cy="50%"
+                        cy="42%"
                         innerRadius={40}
-                        outerRadius={70}
+                        outerRadius={65}
                         paddingAngle={2}
                       >
                         {categoryData.map((_, index) => (
                           <Cell key={`cell-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
                         ))}
                       </Pie>
-                      <Tooltip contentStyle={{ fontSize: 11, borderRadius: 6 }} />
-                      <Legend wrapperStyle={{ fontSize: 10 }} />
+                      <Tooltip
+                        formatter={(val: unknown, name: unknown) => {
+                          const totalVal = categoryData.reduce((acc, c) => acc + (c.value || 0), 0)
+                          const numVal = Number(val) || 0
+                          const pct = totalVal > 0 ? Math.round((numVal / totalVal) * 100) : 0
+                          return [`${numVal} ocorrência(s) (${pct}%)`, String(name || '')]
+                        }}
+                        contentStyle={{ fontSize: 11, borderRadius: 6 }}
+                      />
+                      <Legend
+                        verticalAlign="bottom"
+                        align="center"
+                        iconType="circle"
+                        iconSize={8}
+                        wrapperStyle={{ fontSize: 9, paddingTop: 6 }}
+                        formatter={(value: string) => {
+                          const item = categoryData.find((c) => c.name === value)
+                          const totalVal = categoryData.reduce((acc, c) => acc + (c.value || 0), 0)
+                          const numVal = item ? item.value : 0
+                          const pct = totalVal > 0 ? Math.round((numVal / totalVal) * 100) : 0
+                          return `${value} (${pct}%)`
+                        }}
+                      />
                     </PieChart>
                   </ResponsiveContainer>
                 </div>

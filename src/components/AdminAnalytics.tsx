@@ -265,26 +265,55 @@ export default function AdminAnalytics({ occurrences, theme = 'dark' }: AdminAna
             <p style={{ fontSize: 12, fontWeight: 700, color: textColor, margin: '0 0 12px 0', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
               Distribuição por categoria
             </p>
-            <ResponsiveContainer width="100%" height={210}>
-              <PieChart>
+            <ResponsiveContainer width="100%" height={230}>
+              <PieChart margin={{ top: 0, bottom: 0 }}>
                 <Pie
                   data={categoryData}
                   cx="50%"
-                  cy="50%"
-                  innerRadius={42}
-                  outerRadius={70}
-                  paddingAngle={2}
+                  cy="42%"
+                  innerRadius={45}
+                  outerRadius={68}
+                  paddingAngle={3}
                   dataKey="value"
                   nameKey="name"
-                  label={({ percent }) => `${Math.round((percent ?? 0) * 100)}%`}
-                  labelLine={false}
                 >
                   {categoryData.map((_, index) => (
                     <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                   ))}
                 </Pie>
-                <Tooltip contentStyle={tooltipStyle} />
-                <Legend wrapperStyle={{ fontSize: 10, color: textColor }} />
+                <Tooltip
+                  formatter={(val: unknown, name: unknown) => {
+                    const totalVal = categoryData.reduce((acc, c) => acc + (c.value || 0), 0)
+                    const numVal = Number(val) || 0
+                    const pct = totalVal > 0 ? Math.round((numVal / totalVal) * 100) : 0
+                    return [`${numVal} ocorrência(s) (${pct}%)`, String(name || '')]
+                  }}
+                  contentStyle={tooltipStyle}
+                />
+                <Legend
+                  verticalAlign="bottom"
+                  align="center"
+                  iconType="circle"
+                  iconSize={8}
+                  wrapperStyle={{
+                    fontSize: 11,
+                    color: textColor,
+                    paddingTop: 10,
+                    maxHeight: 65,
+                    overflowY: 'auto',
+                  }}
+                  formatter={(value: string) => {
+                    const item = categoryData.find((c) => c.name === value)
+                    const totalVal = categoryData.reduce((acc, c) => acc + (c.value || 0), 0)
+                    const numVal = item ? item.value : 0
+                    const pct = totalVal > 0 ? Math.round((numVal / totalVal) * 100) : 0
+                    return (
+                      <span style={{ color: textColor, marginRight: 6 }}>
+                        {value} ({pct}%)
+                      </span>
+                    )
+                  }}
+                />
               </PieChart>
             </ResponsiveContainer>
           </div>
