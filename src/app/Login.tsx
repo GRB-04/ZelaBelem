@@ -571,7 +571,7 @@ const s: Record<string, React.CSSProperties> = {
     display: "grid",
     placeItems: "center",
     background:
-      "linear-gradient(rgba(11,11,13,0.30),rgba(11,11,13,0.72)), url('/background.jpg') no-repeat center 35% fixed",
+      "linear-gradient(rgba(11,11,13,0.42),rgba(11,11,13,0.78)), url('/background.jpg') no-repeat center 40% fixed",
     backgroundSize: "cover",
     color: "#fff",
     padding: 24,
