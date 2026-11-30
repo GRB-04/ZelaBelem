@@ -2785,7 +2785,7 @@ textarea {
 @media print {
   @page {
     size: A4 portrait;
-    margin: 12mm 10mm;
+    margin: 10mm 8mm;
   }
 
   body {
@@ -2795,18 +2795,17 @@ textarea {
     padding: 0 !important;
   }
 
-  /* Oculta tudo que não faz parte do dossiê */
-  .no-print,
-  .navbar,
-  .urban-chat-wrap,
-  .urban-chat-fab,
-  .admin-banner,
-  .admin-toolbar-header,
-  .admin-filter-grid,
-  .admin-analytics-section,
-  .occurrence-list,
+  /* Oculta toda a interface base do dashboard ao imprimir o dossiê */
+  .dashboard > video,
+  .dashboard > div:not(.executive-report-overlay),
+  .page-shell,
   .topbar,
-  .footer {
+  .floating-actions,
+  .chat-panel,
+  .chat-fab,
+  .modal-overlay,
+  .no-print,
+  .executive-report-toolbar {
     display: none !important;
   }
 
@@ -2817,6 +2816,7 @@ textarea {
     padding: 0 !important;
     overflow: visible !important;
     display: block !important;
+    z-index: 999999 !important;
   }
 
   .executive-report-modal {
@@ -2835,6 +2835,7 @@ textarea {
 
   .executive-document {
     padding: 0 !important;
+    width: 100% !important;
   }
 
   .executive-chart-box,
