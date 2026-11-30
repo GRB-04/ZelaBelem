@@ -32,6 +32,7 @@ export interface ReportInitialData {
   lng?: number
   coordinates?: { lat: number; lng: number }
   anonymous?: boolean
+  imageUrl?: string
 }
 
 interface ReportIssueModalProps {
@@ -169,7 +170,7 @@ function ReportIssueModal({
 
   const [selectedFileName, setSelectedFileName] = useState('')
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+  const [previewUrl, setPreviewUrl] = useState<string | null>(initialData?.imageUrl ?? null)
   const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([])
   const [isLoadingSuggestions, setIsLoadingSuggestions] = useState(false)
   const [showSuggestions, setShowSuggestions] = useState(false)
@@ -342,7 +343,7 @@ function ReportIssueModal({
     const fallbackLng = DEFAULT_CENTER[1]
     const [latitude, longitude] = selectedPosition ?? [fallbackLat, fallbackLng]
 
-    let imageUrl: string | undefined = undefined
+    let imageUrl: string | undefined = previewUrl ?? undefined
 
     if (selectedFile) {
       // 1. Tenta fazer upload para Supabase Storage se configurado

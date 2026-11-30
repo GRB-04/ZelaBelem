@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { Send, X, Sparkles, Loader2, Mic, MicOff, CheckCircle2, Navigation } from 'lucide-react'
+import { Send, X, Sparkles, Loader2, Mic, MicOff, CheckCircle2, Navigation, Image as ImageIcon, Trash2 } from 'lucide-react'
 import {
   sendMessageToChatbot,
   mergeDrafts,
   type ChatHistoryMessage,
   type IssueDraft,
 } from '../services/chatbot'
+import { compressAndGetBase64 } from '../lib/imageUtils'
 
 interface UrbanAssistantChatProps {
   onClose: () => void
@@ -83,6 +84,8 @@ export default function UrbanAssistantChat({
     return Boolean(window.SpeechRecognition || window.webkitSpeechRecognition)
   })
   const [locating, setLocating] = useState(false)
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null)
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null)
   const recognitionRef = useRef<ISpeechRecognition | null>(null)
@@ -186,6 +189,26 @@ export default function UrbanAssistantChat({
       },
       { timeout: 8000 }
     )
+  }
+
+  const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    try {
+      const base64 = await compressAndGetBase64(file)
+      setPhotoPreview(base64)
+      setDraft(prev => ({ ...prev, imageUrl: base64 }))
+      addMsg('user', 'Anexei uma foto da ocorrência.')
+      addMsg('assistant', 'Foto recebida com sucesso! Isso ajuda muito a equipe técnica da Prefeitura a avaliar o problema no local.')
+    } catch {
+      addMsg('assistant', 'Não consegui processar a imagem. Tente anexar um arquivo menor ou em formato JPG/PNG.')
+    }
+  }
+
+  const handleRemovePhoto = () => {
+    setPhotoPreview(null)
+    setDraft(prev => ({ ...prev, imageUrl: undefined }))
+    if (fileInputRef.current) fileInputRef.current.value = ''
   }
 
   // Handle direct request to publish
@@ -342,6 +365,16 @@ export default function UrbanAssistantChat({
                 <strong>Urgência:</strong>
                 <span>{severityLabel(draft.severity)}</span>
               </div>
+              {draft.imageUrl && (
+                <div className="chat-draft-field" style={{ alignItems: 'flex-start' }}>
+                  <strong>Foto anexada:</strong>
+                  <img
+                    src={draft.imageUrl}
+                    alt="Foto do problema"
+                    style={{ width: 80, height: 60, objectFit: 'cover', borderRadius: 6, border: '1px solid rgba(255,255,255,0.2)' }}
+                  />
+                </div>
+              )}
               <div className="chat-draft-field">
                 <strong>Identificação:</strong>
                 <span>{draft.anonymous ? 'Anônimo' : 'Identificado'}</span>
@@ -403,8 +436,77 @@ export default function UrbanAssistantChat({
         </div>
       )}
 
+      {/* Photo Preview Pill */}
+      {photoPreview && (
+        <div style={{
+          padding: '6px 14px',
+          background: 'rgba(59,130,246,0.12)',
+          borderTop: '1px solid rgba(59,130,246,0.25)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          fontSize: 12,
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <img
+              src={photoPreview}
+              alt="Preview"
+              style={{ width: 28, height: 28, objectFit: 'cover', borderRadius: 4 }}
+            />
+            <span style={{ color: '#93c5fd', fontWeight: 500 }}>Foto anexada ao rascunho</span>
+          </div>
+          <button
+            type="button"
+            onClick={handleRemovePhoto}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: '#f87171',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 4,
+              fontSize: 11,
+            }}
+          >
+            <Trash2 size={13} /> Remover
+          </button>
+        </div>
+      )}
+
       {/* Input row */}
       <div className="chat-input-row">
+        <input
+          type="file"
+          ref={fileInputRef}
+          accept="image/*"
+          style={{ display: 'none' }}
+          onChange={handlePhotoSelect}
+        />
+
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          title="Anexar foto do problema (se estiver no local ou na sua rua)"
+          style={{
+            background: photoPreview ? 'rgba(59,130,246,0.2)' : 'rgba(255,255,255,0.06)',
+            border: photoPreview ? '1px solid #3b82f6' : '1px solid rgba(255,255,255,0.12)',
+            color: photoPreview ? '#60a5fa' : '#a1a1aa',
+            borderRadius: 8,
+            width: 36,
+            height: 36,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            cursor: 'pointer',
+            flexShrink: 0,
+            transition: 'all 0.2s',
+          }}
+          disabled={loading}
+        >
+          <ImageIcon size={17} />
+        </button>
+
         <input
           className="chat-input"
           value={input}
