@@ -59,6 +59,16 @@ function MapController({ center, zoom }: MapControllerProps) {
   useEffect(() => {
     map.setView(center, zoom, { animate: true, duration: 1.2 });
   }, [center, zoom, map]);
+
+  useEffect(() => {
+    const container = map.getContainer();
+    const observer = new ResizeObserver(() => {
+      map.invalidateSize();
+    });
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [map]);
+
   return null;
 }
 
@@ -101,7 +111,7 @@ export function OccurrenceMap({
     );
   }
 
-  const isDark = theme === 'dark';
+  void theme; // theme reserved for future tile switching
   const stadiaKey = import.meta.env.VITE_STADIA_API_KEY || '11ea0e11-72f1-4a3f-b211-4c8f0bc64590';
 
   // Mapa com contraste urbano ideal: usamos sempre o mapa dark com saturação equilibrada
@@ -118,16 +128,16 @@ export function OccurrenceMap({
           width: 100%;
           height: 100%;
           border-radius: 12px;
-          background: ${isDark ? "#1a1a1e" : "#f5f7fa"};
+          background: #1a1a1e;
         }
         .leaflet-control-zoom {
           border: none !important;
-          box-shadow: 0 4px 12px rgba(0,0,0,0.15) !important;
+          box-shadow: 0 4px 12px rgba(0,0,0,0.3) !important;
         }
         .leaflet-control-zoom-in, .leaflet-control-zoom-out {
-          background-color: ${isDark ? "#2a2a2a !important" : "#ffffff !important"};
-          color: ${isDark ? "#ffffff !important" : "#007aff !important"};
-          border: 1px solid ${isDark ? "#3e3e3e" : "#e5e7eb"} !important;
+          background-color: #232329 !important;
+          color: #ffffff !important;
+          border: 1px solid #3e3e46 !important;
         }
         /* CSS-only hover — does NOT cause React re-render or anchor shift */
         .custom-leaflet-marker {
@@ -172,13 +182,14 @@ export function OccurrenceMap({
             gap: 6,
             padding: "8px 12px",
             borderRadius: 12,
-            backgroundColor: locating ? "#1565C0" : isDark ? "#2a2a2a" : "#ffffff",
-            color: locating ? "#fff" : "#007aff",
-            border: `1px solid ${isDark ? "#3e3e3e" : "#e5e7eb"}`,
+            backgroundColor: locating ? "#1565C0" : "rgba(28, 28, 34, 0.92)",
+            color: locating ? "#fff" : "#60a5fa",
+            border: "1px solid rgba(255,255,255,0.16)",
             fontSize: 12,
             fontWeight: 700,
             cursor: locating ? "not-allowed" : "pointer",
-            boxShadow: "0 2px 8px rgba(0,0,0,0.15)",
+            boxShadow: "0 4px 12px rgba(0,0,0,0.35)",
+            backdropFilter: "blur(8px)",
           }}
         >
           {locating ? (

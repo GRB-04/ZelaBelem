@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import { Bell, Search, UserCircle2, Sun, Moon, LogOut, Settings, User, ShieldCheck } from 'lucide-react'
+import { Bell, Search, UserCircle2, Sun, Moon, LogOut, Settings, User, ShieldCheck, X } from 'lucide-react'
 
 interface TopBarProps {
   search: string
@@ -21,7 +21,9 @@ function TopBar({
   isAdmin = false,
 }: TopBarProps) {
   const [dropdownOpen, setDropdownOpen] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
+  const searchInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -35,27 +37,67 @@ function TopBar({
     }
   }, [])
 
+  useEffect(() => {
+    if (searchOpen && searchInputRef.current) {
+      searchInputRef.current.focus()
+    }
+  }, [searchOpen])
+
   return (
     <header className="topbar">
+      {/* Mobile search overlay */}
+      {searchOpen && (
+        <div className="topbar-search-overlay">
+          <div className="searchbar searchbar--full">
+            <Search size={16} />
+            <input
+              ref={searchInputRef}
+              type="text"
+              placeholder="Buscar ocorrências, bairros ou categorias..."
+              value={search}
+              onChange={(e) => onSearchChange(e.target.value)}
+              aria-label="Buscar ocorrências"
+            />
+          </div>
+          <button
+            className="icon-button"
+            onClick={() => { setSearchOpen(false); onSearchChange('') }}
+            aria-label="Fechar busca"
+          >
+            <X size={18} />
+          </button>
+        </div>
+      )}
+
       <div className="topbar-left">
         <img src="/logo.png" alt="Zela Belém Logo" className="brand-logo" />
-
         <div>
           <h1 className="brand-title">Zela Belém</h1>
           <p className="brand-subtitle">Sistema colaborativo de problemas urbanos</p>
         </div>
       </div>
 
-      <div className="topbar-right">
-        <div className="searchbar">
-          <Search size={16} />
-          <input
-            type="text"
-            placeholder="Buscar ocorrências, bairros ou categorias..."
-            value={search}
-            onChange={(e) => onSearchChange(e.target.value)}
-          />
-        </div>
+      {/* Desktop search bar */}
+      <div className="searchbar searchbar--desktop">
+        <Search size={16} />
+        <input
+          type="text"
+          placeholder="Buscar ocorrências, bairros ou categorias..."
+          value={search}
+          onChange={(e) => onSearchChange(e.target.value)}
+          aria-label="Buscar ocorrências"
+        />
+      </div>
+
+      <div className="topbar-actions">
+        {/* Mobile: search icon instead of full bar */}
+        <button
+          className="icon-button topbar-search-mobile-btn"
+          onClick={() => setSearchOpen(true)}
+          aria-label="Abrir busca"
+        >
+          <Search size={18} />
+        </button>
 
         <button
           className="icon-button"
@@ -77,11 +119,11 @@ function TopBar({
             aria-expanded={dropdownOpen}
           >
             {isAdmin ? <ShieldCheck size={18} /> : <UserCircle2 size={18} />}
-            <span>{userName}</span>
+            <span className="profile-button-name">{userName}</span>
             {isAdmin && <span className="admin-badge-pill">Admin</span>}
           </button>
 
-          {dropdownOpen ? (
+          {dropdownOpen && (
             <div className="profile-dropdown">
               <div className="profile-dropdown-header">
                 {isAdmin ? (
@@ -133,7 +175,7 @@ function TopBar({
                 <span>Sair</span>
               </button>
             </div>
-          ) : null}
+          )}
         </div>
       </div>
     </header>

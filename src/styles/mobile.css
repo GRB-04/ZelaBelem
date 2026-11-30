@@ -1,0 +1,420 @@
+/* ============================================================
+   ZELA BELÉM — MOBILE STYLES (mobile-first responsive)
+   Breakpoint: max 768px = mobile, 769-1024 = tablet
+   ============================================================ */
+
+/* ---- TopBar ---- */
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  flex-wrap: nowrap;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+.brand-logo {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+}
+
+.brand-title {
+  font-size: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.brand-subtitle {
+  display: none; /* hide on mobile */
+}
+
+/* Desktop searchbar – hidden on mobile */
+.searchbar--desktop {
+  flex: 1;
+  min-width: 0;
+  margin: 0 8px;
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+/* Mobile search icon button – visible only on mobile */
+.topbar-search-mobile-btn {
+  display: none;
+}
+
+/* Mobile search overlay – fullwidth bar that replaces topbar content */
+.topbar-search-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  background: inherit;
+  z-index: 10;
+}
+
+.searchbar--full {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Profile button: hide name on small screens */
+.profile-button-name {
+  display: inline;
+}
+
+/* Profile dropdown – make sure it appears above everything */
+.profile-dropdown {
+  right: 0;
+  left: auto;
+  min-width: 180px;
+  z-index: 200;
+}
+
+/* ---- Metrics grid ---- */
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 12px;
+}
+
+/* ---- Main layout grid ---- */
+.main-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+/* ---- Panel ---- */
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 400px;
+}
+
+/* ---- Map container ---- */
+.map-panel-body {
+  flex: 1;
+  min-height: 400px;
+}
+
+/* ---- Floating actions ---- */
+.floating-actions {
+  position: fixed;
+  bottom: 24px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  z-index: 90;
+}
+
+/* ---- Page shell ---- */
+.page-shell {
+  padding: 16px 20px;
+  max-width: 1600px;
+  margin: 0 auto;
+}
+
+/* ---- Mobile view toggle (tabs) ---- */
+.mobile-view-tabs {
+  display: none;
+}
+
+/* ============================================================
+   TABLET  (769px – 1024px)
+   ============================================================ */
+@media (max-width: 1024px) {
+  .metrics-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .brand-subtitle {
+    display: none;
+  }
+
+  .searchbar--desktop {
+    min-width: 160px;
+  }
+}
+
+/* ============================================================
+   MOBILE  (≤ 768px)
+   ============================================================ */
+@media (max-width: 768px) {
+  /* --- TopBar --- */
+  .topbar {
+    padding: 8px 12px;
+    gap: 6px;
+  }
+
+  .brand-logo {
+    width: 30px;
+    height: 30px;
+  }
+
+  .brand-title {
+    font-size: 14px;
+  }
+
+  /* Hide desktop searchbar, show icon instead */
+  .searchbar--desktop {
+    display: none !important;
+  }
+
+  .topbar-search-mobile-btn {
+    display: flex !important;
+  }
+
+  /* Shrink profile button — only icon, no name */
+  .profile-button-name {
+    display: none !important;
+  }
+
+  .admin-badge-pill {
+    display: none !important;
+  }
+
+  .icon-button {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+  }
+
+  /* --- Page shell --- */
+  .page-shell {
+    padding: 10px 12px 100px; /* bottom padding for FABs */
+  }
+
+  /* --- Metrics: 2 columns on mobile, then 1 for text-heavy cards --- */
+  .metrics-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+
+  /* --- Mobile view toggle tabs (switch between list and map) --- */
+  .mobile-view-tabs {
+    display: flex;
+    gap: 0;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.15);
+    margin-bottom: 12px;
+    width: 100%;
+  }
+
+  .mobile-view-tab-btn {
+    flex: 1;
+    padding: 9px 0;
+    font-size: 13px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    background: transparent;
+    color: rgba(255,255,255,0.55);
+    border: none;
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s;
+  }
+
+  .mobile-view-tab-btn.active {
+    background: rgba(255,255,255,0.12);
+    color: #fff;
+  }
+
+  .light .mobile-view-tab-btn {
+    color: rgba(0,0,0,0.45);
+  }
+
+  .light .mobile-view-tab-btn.active {
+    background: rgba(0,0,0,0.08);
+    color: rgba(0,0,0,0.85);
+  }
+
+  /* --- Main grid: single column, controlled by JS tabs --- */
+  .main-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    margin-top: 10px;
+  }
+
+  /* panel that is "hidden" via mobile tab will get display:none */
+  .panel--mobile-hidden {
+    display: none !important;
+  }
+
+  /* Map gets a fixed height on mobile */
+  .map-panel-body {
+    min-height: 320px;
+    max-height: 420px;
+  }
+
+  /* --- Floating actions --- */
+  .floating-actions {
+    bottom: 16px;
+    right: 12px;
+    gap: 8px;
+  }
+
+  .floating-button {
+    font-size: 13px;
+    padding: 10px 14px;
+    border-radius: 24px;
+  }
+
+  .chat-fab {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  /* --- Admin toolbar / filter grid --- */
+  .admin-toolbar-card {
+    padding: 12px;
+  }
+
+  .admin-filter-grid {
+    grid-template-columns: 1fr 1fr !important;
+    gap: 8px;
+  }
+
+  .admin-toolbar-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .admin-toolbar-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  /* --- Admin banner --- */
+  .admin-banner {
+    font-size: 12px;
+    padding: 8px 12px;
+  }
+
+  .admin-banner > div:last-child {
+    display: none; /* hide email badge on mobile */
+  }
+
+  /* --- Occurrence cards --- */
+  .occurrence-card {
+    padding: 12px;
+  }
+
+  /* --- Protocol search --- */
+  .protocol-search-wrap {
+    padding: 8px 10px;
+  }
+
+  .protocol-search-input {
+    font-size: 13px;
+  }
+
+  /* --- Citizen tabs --- */
+  .citizen-tabs {
+    gap: 4px;
+  }
+
+  .citizen-tab-btn {
+    font-size: 12px;
+    padding: 5px 10px;
+  }
+
+  /* --- Panel header --- */
+  .panel-header {
+    padding: 10px 12px;
+    gap: 6px;
+  }
+
+  .panel-title {
+    font-size: 15px;
+  }
+
+  .panel-subtitle {
+    font-size: 11px;
+  }
+
+  /* --- Chat widget --- */
+  .chat-window {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 100% !important;
+    max-height: 100% !important;
+    border-radius: 0 !important;
+    bottom: 0 !important;
+    right: 0 !important;
+    z-index: 300 !important;
+  }
+
+  /* --- Report modal --- */
+  .report-modal-overlay {
+    padding: 0;
+  }
+
+  .report-modal {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 100% !important;
+    max-height: 100% !important;
+    border-radius: 0 !important;
+    overflow-y: auto;
+  }
+
+  /* --- Metric cards --- */
+  .metric-card {
+    padding: 10px 12px;
+  }
+
+  .metric-value {
+    font-size: 20px !important;
+  }
+
+  .metric-title {
+    font-size: 11px !important;
+  }
+}
+
+/* ============================================================
+   VERY SMALL  (≤ 390px)
+   ============================================================ */
+@media (max-width: 390px) {
+  .metrics-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .admin-filter-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .brand-title {
+    font-size: 13px;
+  }
+}

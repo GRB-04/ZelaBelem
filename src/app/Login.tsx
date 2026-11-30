@@ -216,6 +216,8 @@ export default function Login({ onBypass, onAdminLogin }: LoginProps) {
         loop
         muted
         playsInline
+        disablePictureInPicture
+        poster="/background.jpg"
         style={{
           position: "fixed",
           top: 0,
@@ -601,14 +603,14 @@ const s: Record<string, React.CSSProperties> = {
   },
 
   page: {
-    minHeight: "100vh",
+    minHeight: "100dvh",
     display: "grid",
     placeItems: "center",
     background:
       "linear-gradient(rgba(11,11,13,0.48),rgba(11,11,13,0.82)), url('/background.jpg') no-repeat center 55% fixed",
     backgroundSize: "cover",
     color: "#fff",
-    padding: 24,
+    padding: "16px",
     fontFamily: "'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif",
   },
   card: {
@@ -619,13 +621,14 @@ const s: Record<string, React.CSSProperties> = {
     WebkitBackdropFilter: "blur(24px)",
     border: "1px solid rgba(255,255,255,0.08)",
     borderRadius: 22,
-    padding: "32px 28px",
+    padding: "28px 22px",
     boxShadow: "0 24px 60px rgba(0,0,0,.65)",
     textAlign: "center",
+    boxSizing: "border-box",
   },
   logoWrap: { display: "grid", placeItems: "center", marginBottom: 12 },
-  logo: { width: 90, height: 90, objectFit: "contain", borderRadius: "22%" },
-  title: { margin: "6px 0 10px", fontSize: 28, fontWeight: 700 },
+  logo: { width: 82, height: 82, objectFit: "contain", borderRadius: "22%" },
+  title: { margin: "6px 0 10px", fontSize: 26, fontWeight: 700 },
   subtitle: { margin: "0 0 20px", fontSize: 14, color: "#A1A1AA", lineHeight: 1.5 },
 
   form: { display: "grid", gap: 10, textAlign: "left" },
@@ -638,7 +641,7 @@ const s: Record<string, React.CSSProperties> = {
     background: "#0E0E12",
     color: "#fff",
     outline: "none",
-    fontSize: 14,
+    fontSize: 16,
     boxSizing: "border-box",
   },
   tabContainer: {
@@ -663,17 +666,17 @@ const s: Record<string, React.CSSProperties> = {
   otpRow: {
     display: "flex",
     justifyContent: "center",
-    gap: 10,
+    gap: 8,
     margin: "8px 0",
   },
   otpBox: {
-    width: 48,
-    height: 58,
+    width: "clamp(40px, 11vw, 48px)",
+    height: 54,
     borderRadius: 14,
     border: "1px solid #2A2A33",
     background: "#0E0E12",
     color: "#fff",
-    fontSize: 24,
+    fontSize: 22,
     fontWeight: 700,
     textAlign: "center",
     outline: "none",

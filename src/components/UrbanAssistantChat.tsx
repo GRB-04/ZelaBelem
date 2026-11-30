@@ -86,10 +86,54 @@ export default function UrbanAssistantChat({
   const [locating, setLocating] = useState(false)
   const [photoPreview, setPhotoPreview] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const [mobileViewportStyle, setMobileViewportStyle] = useState<React.CSSProperties | undefined>(undefined)
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null)
   const recognitionRef = useRef<ISpeechRecognition | null>(null)
   const historyRef = useRef<ChatHistoryMessage[]>([])
+
+  // Ajusta o painel de chat ao teclado virtual em dispositivos móveis (iOS Safari / Android)
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const isMobile = () => window.innerWidth <= 760
+
+    const syncViewport = () => {
+      if (!isMobile()) {
+        setMobileViewportStyle(undefined)
+        return
+      }
+      const vv = window.visualViewport
+      if (vv) {
+        setMobileViewportStyle({
+          height: `${vv.height}px`,
+          maxHeight: `${vv.height}px`,
+          top: `${vv.offsetTop}px`,
+          bottom: 'auto',
+        })
+      } else {
+        setMobileViewportStyle(undefined)
+      }
+    }
+
+    syncViewport()
+
+    if (isMobile()) {
+      const prevOverflow = document.body.style.overflow
+      document.body.style.overflow = 'hidden'
+      window.visualViewport?.addEventListener('resize', syncViewport)
+      window.visualViewport?.addEventListener('scroll', syncViewport)
+      window.addEventListener('resize', syncViewport)
+      return () => {
+        document.body.style.overflow = prevOverflow
+        window.visualViewport?.removeEventListener('resize', syncViewport)
+        window.visualViewport?.removeEventListener('scroll', syncViewport)
+        window.removeEventListener('resize', syncViewport)
+      }
+    }
+
+    window.addEventListener('resize', syncViewport)
+    return () => window.removeEventListener('resize', syncViewport)
+  }, [])
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -293,7 +337,7 @@ export default function UrbanAssistantChat({
   const hasDraftInfo = Boolean(draft.description || draft.category || draft.neighborhood || draft.address)
 
   return (
-    <div className="chat-panel">
+    <div className="chat-panel" style={mobileViewportStyle}>
       {/* Header */}
       <div className="chat-header">
         <div>
@@ -475,7 +519,7 @@ export default function UrbanAssistantChat({
       )}
 
       {/* Input row */}
-      <div className="chat-input-row" style={{ alignItems: 'center', gap: 6, padding: '10px 12px 14px' }}>
+      <div className="chat-input-row">
         <input
           type="file"
           ref={fileInputRef}
@@ -484,75 +528,34 @@ export default function UrbanAssistantChat({
           onChange={handlePhotoSelect}
         />
 
-        <div style={{
-          flex: 1,
-          display: 'flex',
-          alignItems: 'center',
-          background: 'rgba(255,255,255,0.06)',
-          border: '1px solid rgba(255,255,255,0.10)',
-          borderRadius: 20,
-          padding: '2px 8px 2px 12px',
-          gap: 6,
-          minWidth: 0,
-        }}>
+        <div className="chat-input-capsule">
           <button
             type="button"
+            className={`chat-attach-button ${photoPreview ? 'has-photo' : ''}`}
             onClick={() => fileInputRef.current?.click()}
             title="Anexar foto da ocorrência"
-            style={{
-              background: 'transparent',
-              border: 'none',
-              color: photoPreview ? '#60a5fa' : '#9ca3af',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: 4,
-              borderRadius: 6,
-              flexShrink: 0,
-            }}
+            aria-label="Anexar foto da ocorrência"
             disabled={loading}
           >
             <Paperclip size={18} />
           </button>
 
           <input
-            className="chat-input"
+            className="chat-input chat-input--bare"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder={isRecording ? 'Ouvindo...' : 'Mensagem para o Zé...'}
             onKeyDown={(e) => { if (e.key === 'Enter') void handleSend() }}
             disabled={loading || locating}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              padding: '10px 4px',
-              outline: 'none',
-              boxShadow: 'none',
-              color: '#ffffff',
-              fontSize: 13,
-              flex: 1,
-              minWidth: 0,
-            }}
           />
 
           {speechSupported && (
             <button
               type="button"
-              className={`chat-mic-button ${isRecording ? 'recording' : ''}`}
+              className={`chat-mic-button chat-mic-button--compact ${isRecording ? 'recording' : ''}`}
               onClick={toggleRecording}
               disabled={loading}
               aria-label="Usar microfone"
-              style={{
-                width: 30,
-                height: 30,
-                borderRadius: '50%',
-                padding: 0,
-                flexShrink: 0,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
             >
               {isRecording ? <MicOff size={15} /> : <Mic size={15} />}
             </button>
@@ -560,20 +563,10 @@ export default function UrbanAssistantChat({
         </div>
 
         <button
-          className="chat-send-button"
+          className="chat-send-button chat-send-button--round"
           onClick={() => void handleSend()}
           aria-label="Enviar"
           disabled={loading || !input.trim() || locating}
-          style={{
-            width: 38,
-            height: 38,
-            borderRadius: '50%',
-            flexShrink: 0,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: 0,
-          }}
         >
           <Send size={15} />
         </button>

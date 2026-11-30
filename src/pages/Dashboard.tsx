@@ -8,7 +8,9 @@ import {
   Download,
   FileSpreadsheet,
   FileText,
+  List,
   ListFilter,
+  Map as MapIcon,
   MapPinned,
   MessageCircle,
   Plus,
@@ -142,6 +144,7 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
   const [search, setSearch] = useState('')
   const [protocolSearch, setProtocolSearch] = useState('')
   const [citizenTab, setCitizenTab] = useState<'todas' | 'minhas'>('todas')
+  const [mobileView, setMobileView] = useState<'lista' | 'mapa'>('lista')
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [isChatOpen, setIsChatOpen] = useState(false)
   const [occurrences, setOccurrences] = useState<Occurrence[]>([])
@@ -1461,8 +1464,26 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
           </div>
         )}
 
+        {/* Mobile view tabs - only visible on mobile via CSS */}
+        <div className={`mobile-view-tabs ${theme}`}>
+          <button
+            type="button"
+            className={`mobile-view-tab-btn${mobileView === 'lista' ? ' active' : ''}`}
+            onClick={() => setMobileView('lista')}
+          >
+            <List size={15} /> Lista
+          </button>
+          <button
+            type="button"
+            className={`mobile-view-tab-btn${mobileView === 'mapa' ? ' active' : ''}`}
+            onClick={() => setMobileView('mapa')}
+          >
+            <MapIcon size={15} /> Mapa
+          </button>
+        </div>
+
         <div className="main-grid">
-          <section className="panel">
+          <section className={`panel${mobileView === 'mapa' ? ' panel--mobile-hidden' : ''}`}>
             <div className="panel-header" style={{ flexWrap: 'wrap', gap: 10 }}>
               <div>
                 <h2 className="panel-title">
@@ -1541,7 +1562,7 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
             />
           </section>
 
-          <section className="panel">
+          <section className={`panel${mobileView === 'lista' ? ' panel--mobile-hidden' : ''}`}>
             <div className="panel-header">
               <div>
                 <h2 className="panel-title">Mapa urbano</h2>
