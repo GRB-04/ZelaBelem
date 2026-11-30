@@ -29,7 +29,7 @@ export type ChatbotStructuredResponse = {
 };
 
 const GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions";
-const GROQ_MODEL = "llama-3.3-70b-versatile";
+const GROQ_MODEL = "openai/gpt-oss-120b";
 
 function sanitizeSeverity(value: unknown): Severity | undefined {
   if (value === "critical" || value === "high" || value === "medium" || value === "low") {
@@ -292,13 +292,21 @@ export function localChatbotFallback(
   else if (/\b(quais problemas|o que posso relatar|quais categorias|tipos de problema)\b/.test(norm)) {
     reply = `Você pode relatar buracos no asfalto, iluminação pública apagada, lixo ou entulho acumulado, vazamentos de água, esgoto a céu aberto, calçadas danificadas, semáforos quebrados e alagamentos. Se souber de algum, é só me dizer!`;
   }
-  // 8. Gratitude & Closing
+  // 8. Risadas / brincadeiras (kkkk, haha, rsrs)
+  else if (/^(k{2,}|h{1,2}a{1,2}h{1,2}a|r{1,2}s{1,2}r{1,2}s|lol|hehe|rs)$/i.test(norm)) {
+    reply = "Ah, muito bom descontrair! Quando precisar de ajuda com algum ponto da cidade, só chamar.";
+  }
+  // 9. Negações simples ("não", "nao", "agora nao", "deixa quieto", "nada")
+  else if (/^(nao|não|agora nao|agora não|deixa quieto|deixa|nada|depois|so olhando|só olhando)$/i.test(norm)) {
+    reply = "Tranquilo! Fico por aqui a postos. Se notar algum buraco, lâmpada apagada ou bueiro entupido, me dá um toque.";
+  }
+  // 10. Gratitude & Closing
   else if (/\b(obrigado|obrigada|valeu|agradeco|perfeito|show|otimo)\b/.test(norm)) {
     reply = `Por nada! Se precisar de algo ou presenciar qualquer problema pelas ruas de Belém, é só me chamar por aqui.`;
   } else if (/\b(tchau|ate mais|ate logo|falou|adeus)\b/.test(norm)) {
     reply = `Até mais! Um abraço e vamos juntos cuidar de Belém.`;
   }
-  // 9. Ongoing issue context
+  // 11. Ongoing issue context
   else if (hasReportData) {
     if (missingFields.length > 0) {
       reply = `Anotei essa informação no seu rascunho. Para podermos publicar, ainda falta ${missingFields.join(" e ")}. Pode me informar?`;
@@ -306,9 +314,14 @@ export function localChatbotFallback(
       reply = `Informação adicionada ao rascunho! Tudo o que precisamos está pronto. Deseja publicar a ocorrência agora?`;
     }
   }
-  // 10. Generic fallback that varies naturally
+  // 12. Generic fallback that varies naturally
   else {
-    reply = `Entendi. Você pode tirar dúvidas sobre o Zela Belém comigo ou me contar sobre qualquer ocorrência urbana em Belém que queira registrar. O que você gostaria de fazer?`;
+    const variedReplies = [
+      "Entendido! Estou por aqui pronto para te ouvir. Quer relatar algum problema urbano em Belém ou tem alguma dúvida?",
+      "Beleza! Se tiver alguma situação para resolver no seu bairro em Belém ou quiser saber como o Zela funciona, é só me falar.",
+      "Certo! O Zela Belém está aqui para isso. Se notar algo nas ruas que precise de conserto, me conta onde foi.",
+    ];
+    reply = variedReplies[Math.floor(Math.random() * variedReplies.length)];
   }
 
   return {
