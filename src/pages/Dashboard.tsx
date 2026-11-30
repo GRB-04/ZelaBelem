@@ -1345,7 +1345,7 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
 
         {/* Collapsible Analytics Charts */}
         {isAdmin && showAdminCharts && (
-          <AdminAnalytics occurrences={occurrences} theme={theme} onClose={() => setShowAdminCharts(false)} />
+          <AdminAnalytics occurrences={occurrences} theme={theme} />
         )}
 
         {/* Mobile view tabs - only visible on mobile via CSS */}

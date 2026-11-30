@@ -11,18 +11,17 @@ import {
   Line,
   CartesianGrid,
 } from 'recharts'
-import { BarChart3, X } from 'lucide-react'
+import { BarChart3 } from 'lucide-react'
 import type { Occurrence } from '../types/occurrence'
 
 interface AdminAnalyticsProps {
   occurrences: Occurrence[]
   theme?: 'light' | 'dark'
-  onClose?: () => void
 }
 
 const COLORS = ['#818cf8', '#34d399', '#fbbf24', '#f87171', '#60a5fa', '#a78bfa', '#fb923c', '#4ade80']
 
-export default function AdminAnalytics({ occurrences, theme = 'dark', onClose }: AdminAnalyticsProps) {
+export default function AdminAnalytics({ occurrences, theme = 'dark' }: AdminAnalyticsProps) {
   const [referenceNow] = useState(() => Date.now())
   const isDark = theme === 'dark'
   const textColor = isDark ? '#d4d4df' : '#374151'
@@ -142,17 +141,6 @@ export default function AdminAnalytics({ occurrences, theme = 'dark', onClose }:
             Inteligência Urbana & Analytics
           </h2>
         </div>
-        {onClose && (
-          <button
-            type="button"
-            onClick={onClose}
-            className="admin-btn-secondary"
-            title="Fechar painel de gráficos"
-          >
-            <X size={14} />
-            <span>Ocultar gráficos</span>
-          </button>
-        )}
       </div>
 
       {/* Charts Grid */}
