@@ -5,6 +5,7 @@ import {
   ClipboardList,
   Clock3,
   Download,
+  FileText,
   ListFilter,
   MapPinned,
   MessageCircle,
@@ -24,6 +25,7 @@ import ReportIssueModal from '../components/ReportIssueModal'
 import OccurrenceDetailModal from '../components/OccurrenceDetailModal'
 import UrbanAssistantChat from '../components/UrbanAssistantChat'
 import AdminAnalytics from '../components/AdminAnalytics'
+import ExecutiveReportModal from '../components/ExecutiveReportModal'
 import { mockOccurrences } from '../data/mockOccurrences'
 import type {
   CitizenFeedback,
@@ -147,6 +149,7 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
   const [theme, setTheme] = useState<'light' | 'dark'>('dark')
   const [prefilledData, setPrefilledData] = useState<Partial<Occurrence> | Record<string, unknown> | null>(null)
   const [selectedMapOccurrence, setSelectedMapOccurrence] = useState<Occurrence | null>(null)
+  const [showExecutiveReport, setShowExecutiveReport] = useState(false)
 
   // Admin exclusive filter states
   const [adminStatusFilter, setAdminStatusFilter] = useState<'todos' | Occurrence['status']>('todos')
@@ -556,29 +559,35 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
       'Avaliação Cidadão',
     ]
 
+    const cleanCell = (val: string | undefined | null) =>
+      (val || '')
+        .replace(/[\r\n]+/g, ' ')
+        .replace(/"/g, '""')
+        .trim()
+
     const rows = filteredOccurrences.map((item) => {
       const slaSt = computeSlaStatus(item.slaDeadline, item.status)
       return [
         `"${item.protocol || item.id}"`,
-        `"${item.title.replace(/"/g, '""')}"`,
-        `"${(item.description || '').replace(/"/g, '""')}"`,
-        `"${item.category}"`,
-        `"${item.secretariat || 'Outros'}"`,
-        `"${item.neighborhood}"`,
-        `"${(item.address || '').replace(/"/g, '""')}"`,
+        `"${cleanCell(item.title)}"`,
+        `"${cleanCell(item.description)}"`,
+        `"${cleanCell(item.category)}"`,
+        `"${cleanCell(item.secretariat || 'Outros')}"`,
+        `"${cleanCell(item.neighborhood)}"`,
+        `"${cleanCell(item.address)}"`,
         `"${item.severity}"`,
         `"${item.status}"`,
         `"${item.status === 'resolvida' ? 'Concluído' : SLA_STATUS_LABELS[slaSt]}"`,
         `"${item.slaDeadline ? new Date(item.slaDeadline).toLocaleDateString('pt-BR') : '—'}"`,
         item.supportCount,
         `"${new Date(item.createdAt).toLocaleString('pt-BR')}"`,
-        `"${(item.adminNote || '').replace(/"/g, '""')}"`,
-        `"${(item.technicalReport || '').replace(/"/g, '""')}"`,
+        `"${cleanCell(item.adminNote)}"`,
+        `"${cleanCell(item.technicalReport)}"`,
         `"${item.citizenFeedback ? CITIZEN_FEEDBACK_LABELS[item.citizenFeedback] : '—'}"`,
       ]
     })
 
-    const csvContent = '\uFEFF' + [headers.join(';'), ...rows.map((r) => r.join(';'))].join('\r\n')
+    const csvContent = '\uFEFFsep=;\r\n' + [headers.join(';'), ...rows.map((r) => r.join(';'))].join('\r\n')
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
@@ -1101,11 +1110,19 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
                 )}
                 <button
                   type="button"
+                  onClick={() => setShowExecutiveReport(true)}
+                  className="admin-btn-export admin-btn-export--pdf"
+                  title="Gerar e imprimir relatório executivo em PDF com gráficos"
+                >
+                  <FileText size={13} /> Relatório PDF c/ Gráficos
+                </button>
+                <button
+                  type="button"
                   onClick={handleExportCsv}
                   className="admin-btn-export"
-                  title="Exportar ocorrências filtradas para CSV"
+                  title="Exportar ocorrências filtradas para planilha Excel formatada"
                 >
-                  <Download size={13} /> Exportar CSV ({filteredOccurrences.length})
+                  <Download size={13} /> Planilha Excel ({filteredOccurrences.length})
                 </button>
               </div>
             </div>
@@ -1403,6 +1420,18 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
       ) : null}
 
       {/* Detail modal opened when clicking a map pin */}
+      {showExecutiveReport && (
+        <ExecutiveReportModal
+          isOpen={showExecutiveReport}
+          onClose={() => setShowExecutiveReport(false)}
+          occurrences={filteredOccurrences}
+          adminSession={adminSession}
+          activeSecretariatFilter={adminSecretariatFilter}
+          theme={theme}
+          onExportCsv={handleExportCsv}
+        />
+      )}
+
       {liveSelectedMapOccurrence && (
         <OccurrenceDetailModal
           occurrence={liveSelectedMapOccurrence}
