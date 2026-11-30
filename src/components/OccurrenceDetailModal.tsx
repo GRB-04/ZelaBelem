@@ -21,10 +21,28 @@ import {
   Trash2,
   MessageSquarePlus,
   Save,
+  ImagePlus,
+  Building2,
+  FileText,
+  Clock3,
 } from 'lucide-react'
-import type { Occurrence } from '../types/occurrence'
+import type {
+  CitizenFeedback,
+  Occurrence,
+  OccurrenceSecretariat,
+  TechnicalUpdatePayload,
+} from '../types/occurrence'
+import {
+  CITIZEN_FEEDBACK_LABELS,
+  SECRETARIATS,
+  SECRETARIAT_LABELS,
+  SLA_STATUS_COLORS,
+  SLA_STATUS_LABELS,
+  computeSlaStatus,
+} from '../lib/protocol'
+import { compressAndGetBase64 } from '../lib/imageUtils'
+import OccurrenceTimeline from './OccurrenceTimeline'
 
-// Custom map pin
 const pinIcon = L.divIcon({
   html: `
     <div style="display:flex;flex-direction:column;align-items:center;transform:translateY(-12px)">
@@ -45,35 +63,38 @@ interface OccurrenceDetailModalProps {
   onSupport: (id: string) => void
   isSupported: boolean
   isAdmin?: boolean
+  canGiveFeedback?: boolean
   onChangeStatus?: (id: string, status: Occurrence['status']) => void
   onDelete?: (id: string) => void
   onEdit?: (id: string, title: string, description: string) => void
   onSaveNote?: (id: string, note: string) => void
+  onSaveTechnical?: (id: string, data: TechnicalUpdatePayload) => void
+  onSaveCitizenFeedback?: (id: string, feedback: CitizenFeedback) => void
   theme?: 'light' | 'dark'
 }
 
 const STATUS_LABELS: Record<Occurrence['status'], string> = {
-  'aberta': 'Aberta',
+  aberta: 'Aberta',
   'em análise': 'Em análise',
-  'resolvida': 'Resolvida',
+  resolvida: 'Resolvida',
 }
 
 const SEVERITY_LABELS: Record<Occurrence['severity'], string> = {
-  'baixa': 'Baixa',
-  'média': 'Média',
-  'alta': 'Alta',
+  baixa: 'Baixa',
+  média: 'Média',
+  alta: 'Alta',
 }
 
 const SEVERITY_COLORS: Record<Occurrence['severity'], string> = {
-  'baixa': '#34d399',
-  'média': '#fbbf24',
-  'alta': '#f87171',
+  baixa: '#34d399',
+  média: '#fbbf24',
+  alta: '#f87171',
 }
 
 const STATUS_COLORS: Record<Occurrence['status'], string> = {
-  'aberta': '#818cf8',
+  aberta: '#818cf8',
   'em análise': '#fbbf24',
-  'resolvida': '#4ade80',
+  resolvida: '#4ade80',
 }
 
 function getStatusBg(status: Occurrence['status']): string {
@@ -108,15 +129,19 @@ export default function OccurrenceDetailModal({
   onSupport,
   isSupported,
   isAdmin = false,
+  canGiveFeedback = false,
   onChangeStatus,
   onDelete,
   onEdit,
   onSaveNote,
+  onSaveTechnical,
+  onSaveCitizenFeedback,
   theme = 'dark',
 }: OccurrenceDetailModalProps) {
   const isDark = theme === 'dark'
   const [copied, setCopied] = useState(false)
   const [imgError, setImgError] = useState(false)
+  const [afterImgError, setAfterImgError] = useState(false)
   const modalRef = useRef<HTMLDivElement>(null)
 
   // Admin state
@@ -127,6 +152,21 @@ export default function OccurrenceDetailModal({
   const [editingNote, setEditingNote] = useState(false)
   const [noteSaved, setNoteSaved] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+
+  // Technical report & routing state (admin)
+  const [techReport, setTechReport] = useState(occurrence.technicalReport ?? '')
+  const [techReportBy, setTechReportBy] = useState(occurrence.technicalReportBy ?? '')
+  const [estimatedDate, setEstimatedDate] = useState(
+    occurrence.estimatedDate ??
+      (occurrence.slaDeadline ? occurrence.slaDeadline.slice(0, 10) : '')
+  )
+  const [secretariatEdit, setSecretariatEdit] = useState<OccurrenceSecretariat>(
+    occurrence.secretariat ?? 'Outros'
+  )
+  const [afterImgPreview, setAfterImgPreview] = useState<string>(occurrence.afterImageUrl ?? '')
+  const [editingTech, setEditingTech] = useState(false)
+  const [techSaved, setTechSaved] = useState(false)
+  const [uploadingAfterImg, setUploadingAfterImg] = useState(false)
 
   function handleSaveEdit() {
     onEdit?.(occurrence.id, editTitle.trim() || occurrence.title, editDescription.trim())
@@ -140,6 +180,34 @@ export default function OccurrenceDetailModal({
     setTimeout(() => setNoteSaved(false), 2500)
   }
 
+  async function handleAfterImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setUploadingAfterImg(true)
+    try {
+      const compressed = await compressAndGetBase64(file)
+      setAfterImgPreview(compressed)
+      setAfterImgError(false)
+    } catch (err) {
+      console.warn('Falha ao processar foto pós-obra:', err)
+    } finally {
+      setUploadingAfterImg(false)
+    }
+  }
+
+  function handleSaveTechnical() {
+    onSaveTechnical?.(occurrence.id, {
+      technicalReport: techReport.trim(),
+      technicalReportBy: techReportBy.trim(),
+      estimatedDate: estimatedDate || undefined,
+      secretariat: secretariatEdit,
+      afterImageUrl: afterImgPreview || undefined,
+    })
+    setEditingTech(false)
+    setTechSaved(true)
+    setTimeout(() => setTechSaved(false), 2500)
+  }
+
   function handleDeleteClick() {
     if (confirmDelete) {
       onDelete?.(occurrence.id)
@@ -149,6 +217,11 @@ export default function OccurrenceDetailModal({
       setTimeout(() => setConfirmDelete(false), 3500)
     }
   }
+
+  const slaStatus =
+    occurrence.slaDeadline && occurrence.status !== 'resolvida'
+      ? computeSlaStatus(occurrence.slaDeadline, occurrence.status)
+      : null
 
   const hasCoords =
     typeof occurrence.latitude === 'number' &&
@@ -166,9 +239,9 @@ export default function OccurrenceDetailModal({
     return () => document.removeEventListener('keydown', handleKey)
   }, [onClose])
 
-
   function handleShare() {
-    const text = `Ocorrência em ${occurrence.neighborhood}: ${occurrence.title}\n${occurrence.description}\n\nRegistrado no Zela`
+    const protocolLine = occurrence.protocol ? `Protocolo: ${occurrence.protocol}\n` : ''
+    const text = `${protocolLine}Ocorrência em ${occurrence.neighborhood}: ${occurrence.title}\n${occurrence.description}\n\nRegistrado no Zela Belém`
     if (navigator.share) {
       navigator.share({ title: occurrence.title, text }).catch(() => {})
     } else {
@@ -180,9 +253,12 @@ export default function OccurrenceDetailModal({
 
   const bg = isDark ? '#141418' : '#ffffff'
   const surface = isDark ? '#1e1e24' : '#f8f8fa'
-  const border = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.07)'
+  const border = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)'
   const text = isDark ? '#f0f0f5' : '#111827'
   const muted = isDark ? '#8888a0' : '#6b7280'
+  const inputBg = isDark ? '#1e1e28' : '#f0f0f5'
+
+  const stadiaKey = import.meta.env.VITE_STADIA_API_KEY || '11ea0e11-72f1-4a3f-b211-4c8f0bc64590'
 
   return createPortal(
     <div
@@ -205,7 +281,7 @@ export default function OccurrenceDetailModal({
         ref={modalRef}
         style={{
           width: '100%',
-          maxWidth: 680,
+          maxWidth: 700,
           background: bg,
           border: `1px solid ${border}`,
           borderRadius: 24,
@@ -215,13 +291,12 @@ export default function OccurrenceDetailModal({
           flexDirection: 'column',
           maxHeight: '90vh',
           overflowY: 'auto',
-          /* Impede que o scroll dentro da modal vaze para a página */
           overscrollBehavior: 'contain',
           animation: 'slideUpFade 0.25s ease',
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* ── Hero: Photo or Map ──────────────────────────────── */}
+        {/* Hero: Photo or Map */}
         <div style={{ position: 'relative', height: 240, flexShrink: 0, background: isDark ? '#0e0e14' : '#e8ecf0', overflow: 'hidden' }}>
           {occurrence.imageUrl && !imgError ? (
             <img
@@ -242,8 +317,8 @@ export default function OccurrenceDetailModal({
             >
               <TileLayer
                 url={isDark
-                  ? `https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png?api_key=${import.meta.env.VITE_STADIA_API_KEY || '11ea0e11-72f1-4a3f-b211-4c8f0bc64590'}`
-                  : `https://tiles.stadiamaps.com/tiles/alidade_smooth/{z}/{x}/{y}{r}.png?api_key=${import.meta.env.VITE_STADIA_API_KEY || '11ea0e11-72f1-4a3f-b211-4c8f0bc64590'}`
+                  ? `https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png?api_key=${stadiaKey}`
+                  : `https://tiles.stadiamaps.com/tiles/alidade_smooth/{z}/{x}/{y}{r}.png?api_key=${stadiaKey}`
                 }
               />
               <Marker position={[occurrence.latitude, occurrence.longitude]} icon={pinIcon} />
@@ -255,8 +330,8 @@ export default function OccurrenceDetailModal({
             </div>
           )}
 
-          {/* Close button */}
           <button
+            type="button"
             onClick={onClose}
             style={{
               position: 'absolute',
@@ -280,7 +355,6 @@ export default function OccurrenceDetailModal({
             <X size={16} />
           </button>
 
-          {/* If both photo AND coords exist, show map overlay toggle */}
           {occurrence.imageUrl && !imgError && hasCoords && (
             <a
               href={`https://maps.google.com/?q=${occurrence.latitude},${occurrence.longitude}`}
@@ -310,8 +384,47 @@ export default function OccurrenceDetailModal({
           )}
         </div>
 
-        {/* ── Body ──────────────────────────────────────────── */}
-        <div style={{ padding: '24px 28px', display: 'flex', flexDirection: 'column', gap: 20 }}>
+        {/* Body */}
+        <div style={{ padding: '24px 28px', display: 'flex', flexDirection: 'column', gap: 18 }}>
+
+          {/* Protocol + Secretariat + SLA bar */}
+          {(occurrence.protocol || occurrence.secretariat || slaStatus) && (
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', paddingBottom: 12, borderBottom: `1px solid ${border}` }}>
+              {occurrence.protocol && (
+                <span style={{
+                  fontSize: 11, fontWeight: 700, letterSpacing: '0.06em',
+                  color: '#818cf8', background: 'rgba(129,140,248,0.14)',
+                  padding: '4px 10px', borderRadius: 20, fontFamily: 'monospace',
+                }}>
+                  Protocolo: {occurrence.protocol}
+                </span>
+              )}
+              {occurrence.secretariat && (
+                <span style={{
+                  display: 'inline-flex', alignItems: 'center', gap: 5,
+                  fontSize: 11, fontWeight: 600, color: text,
+                  padding: '4px 10px', borderRadius: 20,
+                  background: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)',
+                }}>
+                  <Building2 size={12} />
+                  {SECRETARIAT_LABELS[occurrence.secretariat] ?? occurrence.secretariat}
+                </span>
+              )}
+              {slaStatus && (
+                <span style={{
+                  display: 'inline-flex', alignItems: 'center', gap: 5,
+                  fontSize: 11, fontWeight: 600,
+                  color: SLA_STATUS_COLORS[slaStatus],
+                  padding: '4px 10px', borderRadius: 20,
+                  background: `${SLA_STATUS_COLORS[slaStatus]}18`,
+                }}>
+                  <Clock3 size={12} />
+                  {SLA_STATUS_LABELS[slaStatus]}
+                  {occurrence.slaDeadline && ` — prazo ${new Date(occurrence.slaDeadline).toLocaleDateString('pt-BR')}`}
+                </span>
+              )}
+            </div>
+          )}
 
           {/* Title + Admin status control */}
           <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
@@ -370,11 +483,7 @@ export default function OccurrenceDetailModal({
           </div>
 
           {/* Metadata grid */}
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: '1fr 1fr',
-            gap: 10,
-          }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             <InfoTile icon={<Tag size={14} />} label="Categoria" value={occurrence.category} isDark={isDark} />
             <InfoTile
               icon={<AlertTriangle size={14} />}
@@ -400,19 +509,21 @@ export default function OccurrenceDetailModal({
             }}>
               <MapPin size={16} style={{ color: '#007aff', flexShrink: 0, marginTop: 2 }} />
               <div>
-                <div style={{ fontSize: 11, color: muted, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 3 }}>Endereço completo</div>
+                <div style={{ fontSize: 11, color: muted, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 3 }}>
+                  Endereço completo
+                </div>
                 <div style={{ fontSize: 14, color: text, fontWeight: 500 }}>{occurrence.address}</div>
                 {hasCoords && (
                   <div style={{ fontSize: 12, color: muted, marginTop: 4 }}>
                     {occurrence.latitude.toFixed(5)}, {occurrence.longitude.toFixed(5)}
-                    {' '}·{' '}
+                    {' · '}
                     <a
                       href={`https://maps.google.com/?q=${occurrence.latitude},${occurrence.longitude}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       style={{ color: '#007aff', textDecoration: 'none', fontWeight: 500 }}
                     >
-                      Abrir no Google Maps ↗
+                      Abrir no Google Maps
                     </a>
                   </div>
                 )}
@@ -420,7 +531,49 @@ export default function OccurrenceDetailModal({
             </div>
           )}
 
-          {/* Map (full size) — shown below if there's a photo on top */}
+          {/* Before / After photo evidence (shown when afterImageUrl exists) */}
+          {occurrence.afterImageUrl && !afterImgError && (
+            <div style={{
+              background: surface,
+              borderRadius: 14,
+              padding: '14px 18px',
+              border: `1px solid ${border}`,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 10,
+            }}>
+              <div style={{ fontSize: 11, color: '#34d399', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                Comprovação fotográfica pós-obra
+              </div>
+              <div style={{
+                display: 'grid',
+                gridTemplateColumns: occurrence.imageUrl && !imgError ? '1fr 1fr' : '1fr',
+                gap: 10,
+              }}>
+                {occurrence.imageUrl && !imgError && (
+                  <div>
+                    <div style={{ fontSize: 11, color: muted, marginBottom: 4, fontWeight: 600 }}>Antes (Relato)</div>
+                    <img
+                      src={occurrence.imageUrl}
+                      alt="Antes do serviço"
+                      style={{ width: '100%', height: 140, objectFit: 'cover', borderRadius: 10, border: `1px solid ${border}` }}
+                    />
+                  </div>
+                )}
+                <div>
+                  <div style={{ fontSize: 11, color: '#34d399', marginBottom: 4, fontWeight: 600 }}>Depois (Serviço concluído)</div>
+                  <img
+                    src={occurrence.afterImageUrl}
+                    alt="Depois do serviço"
+                    onError={() => setAfterImgError(true)}
+                    style={{ width: '100%', height: 140, objectFit: 'cover', borderRadius: 10, border: '1px solid rgba(52,211,153,0.35)' }}
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Map below if hero shows photo */}
           {occurrence.imageUrl && !imgError && hasCoords && (
             <div style={{ borderRadius: 16, overflow: 'hidden', height: 200, border: `1px solid ${border}` }}>
               <MapContainer
@@ -433,11 +586,11 @@ export default function OccurrenceDetailModal({
                 style={{ width: '100%', height: '100%' }}
               >
                 <TileLayer
-                url={isDark
-                  ? `https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png?api_key=${import.meta.env.VITE_STADIA_API_KEY || '11ea0e11-72f1-4a3f-b211-4c8f0bc64590'}`
-                  : `https://tiles.stadiamaps.com/tiles/alidade_smooth/{z}/{x}/{y}{r}.png?api_key=${import.meta.env.VITE_STADIA_API_KEY || '11ea0e11-72f1-4a3f-b211-4c8f0bc64590'}`
-                }
-              />
+                  url={isDark
+                    ? `https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png?api_key=${stadiaKey}`
+                    : `https://tiles.stadiamaps.com/tiles/alidade_smooth/{z}/{x}/{y}{r}.png?api_key=${stadiaKey}`
+                  }
+                />
                 <Marker position={[occurrence.latitude, occurrence.longitude]} icon={pinIcon} />
               </MapContainer>
             </div>
@@ -464,6 +617,98 @@ export default function OccurrenceDetailModal({
             </div>
           )}
 
+          {/* Technical Report public display (when filled) */}
+          {occurrence.technicalReport && (
+            <div style={{
+              background: surface,
+              border: `1px solid ${border}`,
+              borderRadius: 14,
+              padding: '14px 18px',
+              display: 'flex',
+              gap: 10,
+              alignItems: 'flex-start',
+            }}>
+              <FileText size={15} style={{ color: '#818cf8', flexShrink: 0, marginTop: 2 }} />
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: 11, color: '#818cf8', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 4 }}>
+                  Relatório técnico {occurrence.technicalReportBy ? `— ${occurrence.technicalReportBy}` : ''}
+                </div>
+                <div style={{ fontSize: 13, color: text, lineHeight: 1.55 }}>{occurrence.technicalReport}</div>
+                {occurrence.estimatedDate && (
+                  <div style={{ fontSize: 11, color: muted, marginTop: 6 }}>
+                    Prazo estimado de atendimento: {new Date(`${occurrence.estimatedDate}T12:00:00`).toLocaleDateString('pt-BR')}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Occurrence Timeline */}
+          <div style={{ background: surface, borderRadius: 14, padding: '16px 18px', border: `1px solid ${border}` }}>
+            <h3 style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: muted, margin: '0 0 14px 0' }}>
+              Histórico e linha do tempo
+            </h3>
+            <OccurrenceTimeline events={occurrence.timeline ?? []} theme={theme} />
+          </div>
+
+          {/* Citizen Feedback (when status is resolvida) */}
+          {occurrence.status === 'resolvida' && (
+            <div style={{ background: surface, borderRadius: 14, padding: '16px 18px', border: `1px solid ${border}` }}>
+              <h3 style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: muted, margin: '0 0 10px 0' }}>
+                Avaliação do cidadão sobre a resolução
+              </h3>
+              {occurrence.citizenFeedback ? (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{
+                    fontSize: 13, fontWeight: 600, padding: '6px 14px', borderRadius: 20,
+                    background: occurrence.citizenFeedback === 'resolvido'
+                      ? 'rgba(52,211,153,0.15)'
+                      : occurrence.citizenFeedback === 'parcial'
+                        ? 'rgba(251,191,36,0.15)'
+                        : 'rgba(248,113,113,0.15)',
+                    color: occurrence.citizenFeedback === 'resolvido'
+                      ? '#34d399'
+                      : occurrence.citizenFeedback === 'parcial'
+                        ? '#fbbf24'
+                        : '#f87171',
+                  }}>
+                    {CITIZEN_FEEDBACK_LABELS[occurrence.citizenFeedback]}
+                  </span>
+                </div>
+              ) : !isAdmin && canGiveFeedback ? (
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  {(['resolvido', 'parcial', 'nao_resolvido'] as const).map((fb) => {
+                    const fbColors = { resolvido: '#34d399', parcial: '#fbbf24', nao_resolvido: '#f87171' }
+                    return (
+                      <button
+                        key={fb}
+                        type="button"
+                        onClick={() => onSaveCitizenFeedback?.(occurrence.id, fb)}
+                        style={{
+                          padding: '8px 14px',
+                          borderRadius: 20,
+                          fontSize: 12,
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          border: `1px solid ${fbColors[fb]}50`,
+                          background: `${fbColors[fb]}14`,
+                          color: fbColors[fb],
+                          transition: 'all 0.2s',
+                        }}
+                      >
+                        {CITIZEN_FEEDBACK_LABELS[fb]}
+                      </button>
+                    )
+                  })}
+                </div>
+              ) : (
+                <p style={{ margin: 0, fontSize: 12, color: muted, fontStyle: 'italic' }}>
+                  Aguardando avaliação de encerramento do cidadão solicitante.
+                </p>
+              )}
+            </div>
+          )}
+
           {/* Admin panel */}
           {isAdmin && (
             <div style={{
@@ -473,17 +718,17 @@ export default function OccurrenceDetailModal({
               padding: '16px 18px',
               display: 'flex',
               flexDirection: 'column',
-              gap: 14,
+              gap: 16,
             }}>
-              {/* Header */}
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#f59e0b' }}>
                   <Shield size={14} />
-                  <span style={{ fontSize: 13, fontWeight: 700 }}>Painel do Administrador</span>
+                  <span style={{ fontSize: 13, fontWeight: 700 }}>Painel de Gestão Operacional</span>
                 </div>
                 <div style={{ display: 'flex', gap: 8 }}>
                   {!editingFields && (
                     <button
+                      type="button"
                       onClick={() => { setEditingFields(true); setEditTitle(occurrence.title); setEditDescription(occurrence.description) }}
                       style={{
                         display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 12px',
@@ -492,27 +737,29 @@ export default function OccurrenceDetailModal({
                         border: '1px solid rgba(99,102,241,0.3)', cursor: 'pointer',
                       }}
                     >
-                      <Pencil size={11} /> Editar
+                      <Pencil size={11} /> Editar texto
                     </button>
                   )}
-                  <button
-                    onClick={handleDeleteClick}
-                    style={{
-                      display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 12px',
-                      borderRadius: 20, fontSize: 12, fontWeight: 600,
-                      background: confirmDelete ? 'rgba(239,68,68,0.25)' : 'rgba(239,68,68,0.1)',
-                      color: '#f87171',
-                      border: confirmDelete ? '1px solid rgba(239,68,68,0.5)' : '1px solid rgba(239,68,68,0.25)',
-                      cursor: 'pointer', transition: 'all 0.2s',
-                    }}
-                  >
-                    <Trash2 size={11} />
-                    {confirmDelete ? 'Confirmar exclusão?' : 'Excluir'}
-                  </button>
+                  {onDelete && (
+                    <button
+                      type="button"
+                      onClick={handleDeleteClick}
+                      style={{
+                        display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 12px',
+                        borderRadius: 20, fontSize: 12, fontWeight: 600,
+                        background: confirmDelete ? 'rgba(239,68,68,0.25)' : 'rgba(239,68,68,0.1)',
+                        color: '#f87171',
+                        border: confirmDelete ? '1px solid rgba(239,68,68,0.5)' : '1px solid rgba(239,68,68,0.25)',
+                        cursor: 'pointer', transition: 'all 0.2s',
+                      }}
+                    >
+                      <Trash2 size={11} />
+                      {confirmDelete ? 'Confirmar exclusão?' : 'Excluir'}
+                    </button>
+                  )}
                 </div>
               </div>
 
-              {/* Inline edit fields */}
               {editingFields && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   <input
@@ -521,9 +768,8 @@ export default function OccurrenceDetailModal({
                     onChange={(e) => setEditTitle(e.target.value)}
                     style={{
                       fontSize: 14, fontWeight: 600, padding: '8px 12px',
-                      borderRadius: 10, border: `1px solid rgba(245,158,11,0.3)`,
-                      background: isDark ? '#1e1e28' : '#f5f5f0',
-                      color: isDark ? '#f0f0f5' : '#111827', outline: 'none', width: '100%',
+                      borderRadius: 10, border: '1px solid rgba(245,158,11,0.3)',
+                      background: inputBg, color: text, outline: 'none', width: '100%',
                     }}
                     placeholder="Título"
                   />
@@ -533,15 +779,15 @@ export default function OccurrenceDetailModal({
                     rows={3}
                     style={{
                       fontSize: 13, padding: '8px 12px',
-                      borderRadius: 10, border: `1px solid rgba(245,158,11,0.3)`,
-                      background: isDark ? '#1e1e28' : '#f5f5f0',
-                      color: isDark ? '#f0f0f5' : '#111827', outline: 'none',
+                      borderRadius: 10, border: '1px solid rgba(245,158,11,0.3)',
+                      background: inputBg, color: text, outline: 'none',
                       resize: 'vertical', width: '100%', fontFamily: 'inherit',
                     }}
                     placeholder="Descrição"
                   />
                   <div style={{ display: 'flex', gap: 8 }}>
                     <button
+                      type="button"
                       onClick={handleSaveEdit}
                       style={{
                         display: 'inline-flex', alignItems: 'center', gap: 5, padding: '6px 16px',
@@ -552,12 +798,13 @@ export default function OccurrenceDetailModal({
                       <Save size={13} /> Salvar alterações
                     </button>
                     <button
+                      type="button"
                       onClick={() => setEditingFields(false)}
                       style={{
                         display: 'inline-flex', alignItems: 'center', gap: 5, padding: '6px 14px',
                         borderRadius: 10, fontSize: 13, fontWeight: 500,
-                        background: 'transparent', color: '#8888a0',
-                        border: '1px solid rgba(255,255,255,0.1)', cursor: 'pointer',
+                        background: 'transparent', color: muted,
+                        border: `1px solid ${border}`, cursor: 'pointer',
                       }}
                     >
                       Cancelar
@@ -566,11 +813,13 @@ export default function OccurrenceDetailModal({
                 </div>
               )}
 
-              {/* Admin note */}
+              {/* Admin official note */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#f59e0b' }}>
                   <MessageSquarePlus size={13} />
-                  <span style={{ fontSize: 12, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Nota oficial (visível ao público)</span>
+                  <span style={{ fontSize: 12, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                    Nota oficial (visível ao público)
+                  </span>
                 </div>
                 {editingNote ? (
                   <>
@@ -583,13 +832,13 @@ export default function OccurrenceDetailModal({
                       style={{
                         fontSize: 13, padding: '10px 14px',
                         borderRadius: 10, border: '1px solid rgba(245,158,11,0.35)',
-                        background: isDark ? '#1e1e28' : '#f5f5f0',
-                        color: isDark ? '#f0f0f5' : '#111827', outline: 'none',
+                        background: inputBg, color: text, outline: 'none',
                         resize: 'vertical', width: '100%', fontFamily: 'inherit',
                       }}
                     />
                     <div style={{ display: 'flex', gap: 8 }}>
                       <button
+                        type="button"
                         onClick={handleSaveNote}
                         style={{
                           display: 'inline-flex', alignItems: 'center', gap: 5, padding: '6px 16px',
@@ -600,12 +849,13 @@ export default function OccurrenceDetailModal({
                         <Save size={13} /> Publicar nota
                       </button>
                       <button
+                        type="button"
                         onClick={() => { setEditingNote(false); setAdminNote(occurrence.adminNote ?? '') }}
                         style={{
                           display: 'inline-flex', alignItems: 'center', gap: 5, padding: '6px 14px',
                           borderRadius: 10, fontSize: 13, fontWeight: 500,
-                          background: 'transparent', color: '#8888a0',
-                          border: '1px solid rgba(255,255,255,0.1)', cursor: 'pointer',
+                          background: 'transparent', color: muted,
+                          border: `1px solid ${border}`, cursor: 'pointer',
                         }}
                       >
                         Cancelar
@@ -616,11 +866,11 @@ export default function OccurrenceDetailModal({
                   <div
                     onClick={() => setEditingNote(true)}
                     style={{
-                      minHeight: 48, padding: '10px 14px',
+                      minHeight: 44, padding: '10px 14px',
                       borderRadius: 10, border: '1px dashed rgba(245,158,11,0.3)',
-                      background: isDark ? 'rgba(245,158,11,0.04)' : 'rgba(245,158,11,0.04)',
+                      background: 'rgba(245,158,11,0.04)',
                       cursor: 'pointer', fontSize: 13,
-                      color: adminNote ? (isDark ? '#f0f0f5' : '#111827') : '#8888a0',
+                      color: adminNote ? text : muted,
                       fontStyle: adminNote ? 'normal' : 'italic',
                       lineHeight: 1.5,
                     }}
@@ -631,12 +881,172 @@ export default function OccurrenceDetailModal({
                   </div>
                 )}
               </div>
+
+              {/* Technical Routing & After-work Evidence */}
+              <div style={{ paddingTop: 12, borderTop: '1px solid rgba(245,158,11,0.16)', display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#818cf8' }}>
+                    <FileText size={13} />
+                    <span style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                      Encaminhamento, Relatório Técnico e Pós-Obra
+                    </span>
+                  </div>
+                  {!editingTech && (
+                    <button
+                      type="button"
+                      onClick={() => setEditingTech(true)}
+                      style={{
+                        fontSize: 11, padding: '4px 12px', borderRadius: 20, cursor: 'pointer',
+                        border: '1px solid rgba(129,140,248,0.35)', background: 'rgba(129,140,248,0.12)',
+                        color: '#818cf8', fontWeight: 600,
+                      }}
+                    >
+                      Atualizar dados técnicos
+                    </button>
+                  )}
+                </div>
+
+                {techSaved && (
+                  <span style={{ fontSize: 12, color: '#34d399', fontWeight: 600 }}>
+                    Dados técnicos e encaminhamento atualizados!
+                  </span>
+                )}
+
+                {editingTech && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                      <div>
+                        <label style={{ fontSize: 11, color: muted, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                          Secretaria Responsável
+                        </label>
+                        <select
+                          value={secretariatEdit}
+                          onChange={(e) => setSecretariatEdit(e.target.value as OccurrenceSecretariat)}
+                          style={{
+                            width: '100%', padding: '8px 10px', borderRadius: 8,
+                            border: `1px solid ${border}`, background: inputBg, color: text, fontSize: 13, outline: 'none',
+                          }}
+                        >
+                          {SECRETARIATS.map((s) => (
+                            <option key={s} value={s}>{SECRETARIAT_LABELS[s]}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label style={{ fontSize: 11, color: muted, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                          Prazo estimado de atendimento
+                        </label>
+                        <input
+                          type="date"
+                          value={estimatedDate}
+                          onChange={(e) => setEstimatedDate(e.target.value)}
+                          style={{
+                            width: '100%', padding: '8px 10px', borderRadius: 8,
+                            border: `1px solid ${border}`, background: inputBg, color: text, fontSize: 13, outline: 'none',
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: 11, color: muted, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                        Responsável técnico
+                      </label>
+                      <input
+                        type="text"
+                        value={techReportBy}
+                        onChange={(e) => setTechReportBy(e.target.value)}
+                        placeholder="Ex: Eng. João Moraes - SESAN"
+                        style={{
+                          width: '100%', padding: '8px 10px', borderRadius: 8,
+                          border: `1px solid ${border}`, background: inputBg, color: text, fontSize: 13, outline: 'none',
+                        }}
+                      />
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: 11, color: muted, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                        Relatório técnico
+                      </label>
+                      <textarea
+                        value={techReport}
+                        onChange={(e) => setTechReport(e.target.value)}
+                        rows={3}
+                        placeholder="Parecer da vistoria, materiais aplicados ou diagnóstico..."
+                        style={{
+                          width: '100%', padding: '8px 10px', borderRadius: 8,
+                          border: `1px solid ${border}`, background: inputBg, color: text, fontSize: 13, outline: 'none',
+                          resize: 'vertical', fontFamily: 'inherit',
+                        }}
+                      />
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: 11, color: muted, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                        Foto pós-obra (comprovação de serviço)
+                      </label>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                        <label
+                          style={{
+                            display: 'inline-flex', alignItems: 'center', gap: 6,
+                            padding: '7px 12px', borderRadius: 8, cursor: 'pointer',
+                            border: `1px dashed ${border}`, background: inputBg, color: text, fontSize: 12, fontWeight: 600,
+                          }}
+                        >
+                          <ImagePlus size={14} />
+                          <span>{uploadingAfterImg ? 'Processando...' : afterImgPreview ? 'Trocar foto pós-obra' : 'Anexar foto pós-obra'}</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            style={{ display: 'none' }}
+                            onChange={handleAfterImageUpload}
+                          />
+                        </label>
+                        {afterImgPreview && (
+                          <img
+                            src={afterImgPreview}
+                            alt="Preview pós-obra"
+                            style={{ width: 56, height: 42, objectFit: 'cover', borderRadius: 8, border: '1px solid rgba(52,211,153,0.4)' }}
+                          />
+                        )}
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button
+                        type="button"
+                        onClick={handleSaveTechnical}
+                        disabled={uploadingAfterImg}
+                        style={{
+                          display: 'inline-flex', alignItems: 'center', gap: 5,
+                          padding: '8px 18px', borderRadius: 10, fontSize: 13, fontWeight: 600,
+                          cursor: 'pointer', border: '1px solid rgba(129,140,248,0.4)',
+                          background: 'rgba(129,140,248,0.2)', color: '#818cf8',
+                        }}
+                      >
+                        <Save size={13} /> Salvar dados técnicos
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingTech(false)}
+                        style={{
+                          padding: '8px 14px', borderRadius: 10, fontSize: 13, fontWeight: 500,
+                          cursor: 'pointer', border: `1px solid ${border}`, background: 'transparent', color: muted,
+                        }}
+                      >
+                        Cancelar
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
           {/* Actions */}
           <div style={{ display: 'flex', gap: 10, paddingTop: 4 }}>
             <button
+              type="button"
               onClick={() => onSupport(occurrence.id)}
               style={{
                 flex: 1,
@@ -672,6 +1082,7 @@ export default function OccurrenceDetailModal({
             </button>
 
             <button
+              type="button"
               onClick={handleShare}
               style={{
                 display: 'flex',
@@ -701,7 +1112,6 @@ export default function OccurrenceDetailModal({
   )
 }
 
-// ── Tile component ─────────────────────────────────────────────────────────
 interface InfoTileProps {
   icon: React.ReactNode
   label: string

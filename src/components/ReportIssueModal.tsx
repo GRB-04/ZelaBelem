@@ -3,54 +3,20 @@ import { createPortal } from 'react-dom'
 import { MapContainer, TileLayer, Marker, useMap, useMapEvents } from "react-leaflet"
 import "leaflet/dist/leaflet.css"
 import L from "leaflet"
-import { ImagePlus, Loader2, MapPin } from 'lucide-react'
+import { Check, CheckCircle2, Copy, ImagePlus, Loader2, MapPin } from 'lucide-react'
 import type { Occurrence, OccurrenceSeverity } from '../types/occurrence'
 import type { AddressSuggestion } from '../services/geocoding'
 import { searchAddresses, reverseGeocode } from '../services/geocoding'
 import { polishDescription } from '../services/chatbot'
 import { supabase, isSupabaseConfigured } from '../lib/supabase'
+import { compressAndGetBase64 } from '../lib/imageUtils'
+import {
+  computeSlaDeadline,
+  generateProtocol,
+  getSecretariatForCategory,
+  SECRETARIAT_LABELS,
+} from '../lib/protocol'
 import './report-issue-modal.css'
-
-function compressAndGetBase64(file: File, maxWidth = 800, maxHeight = 800, quality = 0.7): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.readAsDataURL(file);
-    reader.onload = (event) => {
-      const img = new Image();
-      img.src = event.target?.result as string;
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        let width = img.width;
-        let height = img.height;
-
-        if (width > height) {
-          if (width > maxWidth) {
-            height = Math.round((height * maxWidth) / width);
-            width = maxWidth;
-          }
-        } else {
-          if (height > maxHeight) {
-            width = Math.round((width * maxHeight) / height);
-            height = maxHeight;
-          }
-        }
-
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          resolve(event.target?.result as string);
-          return;
-        }
-        ctx.drawImage(img, 0, 0, width, height);
-        const dataUrl = canvas.toDataURL('image/jpeg', quality);
-        resolve(dataUrl);
-      };
-      img.onerror = (err) => reject(err);
-    };
-    reader.onerror = (err) => reject(err);
-  });
-}
 
 
 export interface ReportInitialData {
@@ -70,9 +36,11 @@ export interface ReportInitialData {
 
 interface ReportIssueModalProps {
   onClose: () => void
-  onCreate: (occurrence: Occurrence) => void
+  onCreate: (occurrence: Occurrence) => void | Promise<void>
   initialData?: ReportInitialData | null
   theme?: 'light' | 'dark'
+  currentUserId?: string | null
+  currentUserName?: string
 }
 
 type CategoryOption =
@@ -145,7 +113,14 @@ function MapFly({ center, zoom }: MapFlyProps) {
   return null;
 }
 
-function ReportIssueModal({ onClose, onCreate, initialData, theme = 'light' }: ReportIssueModalProps) {
+function ReportIssueModal({
+  onClose,
+  onCreate,
+  initialData,
+  theme = 'light',
+  currentUserId = null,
+  currentUserName = 'Cidadão',
+}: ReportIssueModalProps) {
   const isDark = theme === 'dark'
   const cardBg = isDark ? '#1a1a1e' : '#ffffff'
   const textColor = isDark ? '#f9fafb' : '#111827'
@@ -200,6 +175,8 @@ function ReportIssueModal({ onClose, onCreate, initialData, theme = 'light' }: R
   const [showSuggestions, setShowSuggestions] = useState(false)
   const [addressError, setAddressError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [createdOccurrence, setCreatedOccurrence] = useState<Occurrence | null>(null)
+  const [protocolCopied, setProtocolCopied] = useState(false)
   const debounceRef = useRef<number | null>(null)
   const suggestionsBoxRef = useRef<HTMLDivElement | null>(null)
 
@@ -408,6 +385,11 @@ function ReportIssueModal({ onClose, onCreate, initialData, theme = 'light' }: R
       }
     }
 
+    const createdAt = new Date().toISOString()
+    const protocol = generateProtocol(new Date(createdAt))
+    const secretariat = getSecretariatForCategory(resolvedCategory)
+    const slaDeadline = computeSlaDeadline(createdAt, severity)
+
     const newOccurrence: Occurrence = {
       id: crypto.randomUUID(),
       title: title.trim(),
@@ -419,20 +401,47 @@ function ReportIssueModal({ onClose, onCreate, initialData, theme = 'light' }: R
       severity,
       latitude,
       longitude,
-      createdAt: new Date().toISOString(),
+      createdAt,
       supportCount: 0,
       anonymous,
       imageUrl,
+      protocol,
+      secretariat,
+      slaDeadline,
+      slaStatus: 'no_prazo',
+      createdBy: currentUserId ?? 'local_citizen',
+      timeline: [
+        {
+          date: createdAt,
+          actor: 'citizen',
+          description: anonymous
+            ? 'Ocorrência registrada anonimamente.'
+            : 'Ocorrência registrada pelo cidadão.',
+          actorName: anonymous ? undefined : currentUserName,
+        },
+        {
+          date: createdAt,
+          actor: 'system',
+          description: `Protocolo ${protocol} gerado e encaminhado automaticamente para ${secretariat}.`,
+        },
+      ],
     }
 
     try {
-      onCreate(newOccurrence)
-      onClose()
+      await onCreate(newOccurrence)
+      setCreatedOccurrence(newOccurrence)
     } catch (err) {
       console.error(err)
     } finally {
       setIsSubmitting(false)
     }
+  }
+
+  function handleCopyProtocol() {
+    if (!createdOccurrence?.protocol) return
+    navigator.clipboard.writeText(createdOccurrence.protocol)
+    setProtocolCopied(true)
+    setTimeout(() => setProtocolCopied(false), 2000)
   }
 
   const stadiaKey = import.meta.env.VITE_STADIA_API_KEY || '11ea0e11-72f1-4a3f-b211-4c8f0bc64590';
@@ -453,9 +462,13 @@ function ReportIssueModal({ onClose, onCreate, initialData, theme = 'light' }: R
       >
         <div className="modal-head">
           <div>
-            <h2 className="modal-title" style={{ color: textColor }}>Reportar ocorrência</h2>
+            <h2 className="modal-title" style={{ color: textColor }}>
+              {createdOccurrence ? 'Ocorrência registrada' : 'Reportar ocorrência'}
+            </h2>
             <p className="modal-subtitle" style={{ color: mutedColor }}>
-              Preencha as informações abaixo e marque o local no mapa, se quiser.
+              {createdOccurrence
+                ? 'Guarde seu número de protocolo para acompanhar o andamento.'
+                : 'Preencha as informações abaixo e marque o local no mapa, se quiser.'}
             </p>
           </div>
 
@@ -470,6 +483,98 @@ function ReportIssueModal({ onClose, onCreate, initialData, theme = 'light' }: R
           </button>
         </div>
 
+        {createdOccurrence ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 18, padding: '8px 0 4px' }}>
+            <div style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              textAlign: 'center',
+              gap: 10,
+              padding: '20px 16px',
+              borderRadius: 16,
+              background: isDark ? 'rgba(52,211,153,0.08)' : 'rgba(16,185,129,0.08)',
+              border: '1px solid rgba(52,211,153,0.28)',
+            }}>
+              <CheckCircle2 size={36} color="#34d399" />
+              <div style={{ fontSize: 16, fontWeight: 700, color: textColor }}>
+                Protocolo oficial gerado
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+                <span style={{
+                  fontFamily: 'monospace',
+                  fontSize: 20,
+                  fontWeight: 800,
+                  letterSpacing: '0.06em',
+                  color: '#818cf8',
+                  background: isDark ? 'rgba(129,140,248,0.14)' : 'rgba(99,102,241,0.12)',
+                  padding: '6px 14px',
+                  borderRadius: 10,
+                  border: '1px solid rgba(129,140,248,0.35)',
+                }}>
+                  {createdOccurrence.protocol}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleCopyProtocol}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '8px 12px',
+                    borderRadius: 10,
+                    border: `1px solid ${borderColor}`,
+                    background: inputBg,
+                    color: protocolCopied ? '#34d399' : textColor,
+                    fontSize: 12,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {protocolCopied ? <Check size={14} /> : <Copy size={14} />}
+                  {protocolCopied ? 'Copiado' : 'Copiar'}
+                </button>
+              </div>
+              <p style={{ margin: 0, fontSize: 13, color: mutedColor, maxWidth: 440, lineHeight: 1.5 }}>
+                Guarde seu número de protocolo. Você pode consultá-lo pela busca rápida ou na aba <strong>Minhas Demandas</strong>.
+              </p>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <div style={{ padding: '12px 14px', borderRadius: 12, background: inputBg, border: `1px solid ${borderColor}` }}>
+                <div style={{ fontSize: 11, color: mutedColor, fontWeight: 600, textTransform: 'uppercase', marginBottom: 4 }}>
+                  Secretaria Responsável
+                </div>
+                <div style={{ fontSize: 13, fontWeight: 700, color: textColor }}>
+                  {createdOccurrence.secretariat
+                    ? SECRETARIAT_LABELS[createdOccurrence.secretariat]
+                    : 'Em triagem'}
+                </div>
+              </div>
+              <div style={{ padding: '12px 14px', borderRadius: 12, background: inputBg, border: `1px solid ${borderColor}` }}>
+                <div style={{ fontSize: 11, color: mutedColor, fontWeight: 600, textTransform: 'uppercase', marginBottom: 4 }}>
+                  Prazo Estimado (SLA)
+                </div>
+                <div style={{ fontSize: 13, fontWeight: 700, color: textColor }}>
+                  {createdOccurrence.slaDeadline
+                    ? new Date(createdOccurrence.slaDeadline).toLocaleDateString('pt-BR')
+                    : 'A definir'}
+                </div>
+              </div>
+            </div>
+
+            <div className="modal-actions" style={{ marginTop: 4 }}>
+              <button
+                type="button"
+                className="primary-button"
+                style={{ width: '100%' }}
+                onClick={onClose}
+              >
+                Concluir e acompanhar no painel
+              </button>
+            </div>
+          </div>
+        ) : (
         <form onSubmit={handleSubmit} className="form-grid issue-form-grid">
           <div className="form-field form-field--full">
             <label className="form-label" style={{ color: mutedColor }}>Título *</label>
@@ -743,6 +848,7 @@ function ReportIssueModal({ onClose, onCreate, initialData, theme = 'light' }: R
             </button>
           </div>
         </form>
+        )}
       </div>
     </div>,
     document.body

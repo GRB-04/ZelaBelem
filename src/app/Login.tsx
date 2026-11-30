@@ -129,6 +129,7 @@ export default function Login({ onBypass, onAdminLogin }: LoginProps) {
       role: inst.role,
       roleTitle: inst.roleTitle,
       institution: inst.institution || "Órgão Público Municipal",
+      secretariat: inst.secretariat,
     };
 
     saveAdminSession(session);
@@ -464,8 +465,9 @@ export default function Login({ onBypass, onAdminLogin }: LoginProps) {
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                 {[
                   { label: "Pref. Belém (Fiscal)", email: "fiscal@belem.pa.gov.br" },
-                  { label: "PRODEPA (Gestor TI)", email: "gestor@prodepa.pa.gov.br" },
+                  { label: "SESAN (Fiscal)", email: "fiscal@sesan.belem.pa.gov.br" },
                   { label: "SEMOB (Fiscal)", email: "fiscal@semob.belem.pa.gov.br" },
+                  { label: "PRODEPA (Gestor TI)", email: "gestor@prodepa.pa.gov.br" },
                   { label: "Zela Coordenação (Admin)", email: ADMIN_EMAIL },
                 ].map((preset) => (
                   <button

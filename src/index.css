@@ -1966,3 +1966,124 @@ textarea {
 .map-tiles-dark {
   filter: invert(100%) hue-rotate(180deg) brightness(0.85) contrast(0.9);
 }
+
+/* ─── Citizen Tabs & Protocol Search ───────────────────────────────────────── */
+.citizen-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgba(17, 24, 39, 0.05);
+  border: 1px solid rgba(17, 24, 39, 0.08);
+}
+
+.dashboard.dark .citizen-tabs {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.citizen-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  color: #6b7280;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.dashboard.dark .citizen-tab-btn {
+  color: #9ca3af;
+}
+
+.citizen-tab-btn:hover {
+  color: #111827;
+}
+
+.dashboard.dark .citizen-tab-btn:hover {
+  color: #f3f4f6;
+}
+
+.citizen-tab-btn.active {
+  background: #ffffff;
+  color: #111827;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+.dashboard.dark .citizen-tab-btn.active {
+  background: rgba(129, 140, 248, 0.18);
+  color: #a5b4fc;
+  box-shadow: none;
+}
+
+.protocol-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.protocol-search-icon {
+  position: absolute;
+  left: 12px;
+  color: #6b7280;
+  pointer-events: none;
+}
+
+.dashboard.dark .protocol-search-icon {
+  color: #9ca3af;
+}
+
+.protocol-search-input {
+  width: 100%;
+  padding: 9px 34px 9px 34px;
+  border-radius: 10px;
+  border: 1px solid rgba(17, 24, 39, 0.1);
+  background: rgba(17, 24, 39, 0.03);
+  color: #111827;
+  font-size: 12px;
+  font-family: monospace;
+  outline: none;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.dashboard.dark .protocol-search-input {
+  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: #f3f4f6;
+}
+
+.protocol-search-input::placeholder {
+  font-family: inherit;
+  color: #9ca3af;
+}
+
+.protocol-search-input:focus {
+  border-color: #818cf8;
+}
+
+.protocol-search-clear {
+  position: absolute;
+  right: 10px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(107, 114, 128, 0.15);
+  color: #6b7280;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.dashboard.dark .protocol-search-clear {
+  background: rgba(255, 255, 255, 0.1);
+  color: #9ca3af;
+}

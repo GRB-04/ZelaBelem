@@ -67,6 +67,7 @@ export default function App() {
   if (adminSession) {
     return (
       <Dashboard
+        key={`admin-${adminSession.email}`}
         session={null}
         adminSession={adminSession}
         onAdminLogout={handleAdminLogout}
@@ -84,5 +85,11 @@ export default function App() {
     );
   }
 
-  return <Dashboard session={session} onCitizenLogout={handleCitizenLogout} />;
+  return (
+    <Dashboard
+      key={`citizen-${session?.user?.id || 'guest'}`}
+      session={session}
+      onCitizenLogout={handleCitizenLogout}
+    />
+  );
 }

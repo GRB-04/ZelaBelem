@@ -2,15 +2,19 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Activity,
   AlertTriangle,
+  ClipboardList,
   Clock3,
   Download,
+  ListFilter,
   MapPinned,
   MessageCircle,
   Plus,
   RotateCcw,
+  Search,
   Shield,
   ShieldAlert,
   SlidersHorizontal,
+  X,
 } from 'lucide-react'
 import TopBar from '../components/TopBar'
 import MetricCard from '../components/MetricCard'
@@ -19,13 +23,32 @@ import OccurrenceMap from '../components/OccurrenceMap'
 import ReportIssueModal from '../components/ReportIssueModal'
 import OccurrenceDetailModal from '../components/OccurrenceDetailModal'
 import UrbanAssistantChat from '../components/UrbanAssistantChat'
+import AdminAnalytics from '../components/AdminAnalytics'
 import { mockOccurrences } from '../data/mockOccurrences'
-import type { Occurrence } from '../types/occurrence'
+import type {
+  CitizenFeedback,
+  Occurrence,
+  OccurrenceEvent,
+  OccurrenceSecretariat,
+  SlaStatus,
+  TechnicalUpdatePayload,
+} from '../types/occurrence'
 import { supabase, isSupabaseConfigured } from '../lib/supabase'
 import type { AdminSession } from '../lib/adminSession'
+import {
+  CITIZEN_FEEDBACK_LABELS,
+  SECRETARIATS,
+  SECRETARIAT_LABELS,
+  SLA_STATUS_LABELS,
+  computeSlaDeadline,
+  computeSlaStatus,
+  getDeterministicProtocol,
+  getSecretariatForCategory,
+} from '../lib/protocol'
 
 interface DbIssue {
   id: string | number
+  user_id?: string | null
   title: string
   description?: string | null
   category: string
@@ -39,25 +62,47 @@ interface DbIssue {
   anonymous?: boolean | null
   photo_url?: string | null
   admin_note?: string | null
+  protocol?: string | null
+  secretariat?: string | null
+  sla_deadline?: string | null
+  timeline?: OccurrenceEvent[] | null
+  citizen_feedback?: string | null
+  after_image_url?: string | null
+  technical_report?: string | null
+  technical_report_by?: string | null
+  estimated_date?: string | null
+}
+
+function readJsonStorage<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key)
+    return raw ? (JSON.parse(raw) as T) : fallback
+  } catch {
+    return fallback
+  }
+}
+
+function writeJsonStorage(key: string, value: unknown) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value))
+  } catch {
+    /* ignore storage quota errors */
+  }
 }
 
 function getMostFrequentCategory(occurrences: Occurrence[]) {
   const counter = new Map<string, number>()
-
   occurrences.forEach((item) => {
     counter.set(item.category, (counter.get(item.category) ?? 0) + 1)
   })
-
   return [...counter.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '—'
 }
 
 function getTopNeighborhood(occurrences: Occurrence[]) {
   const counter = new Map<string, number>()
-
   occurrences.forEach((item) => {
     counter.set(item.neighborhood, (counter.get(item.neighborhood) ?? 0) + 1)
   })
-
   return [...counter.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '—'
 }
 
@@ -70,7 +115,7 @@ function getAverageResolutionDays(occurrences: Occurrence[]) {
     const resolvedDate = new Date()
     const diff = Math.max(
       1,
-      Math.floor((resolvedDate.getTime() - created.getTime()) / (1000 * 60 * 60 * 24)),
+      Math.floor((resolvedDate.getTime() - created.getTime()) / (1000 * 60 * 60 * 24))
     )
     return sum + diff
   }, 0)
@@ -90,23 +135,32 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
   const currentUserId = session?.user?.id ?? null
 
   const [search, setSearch] = useState('')
+  const [protocolSearch, setProtocolSearch] = useState('')
+  const [citizenTab, setCitizenTab] = useState<'todas' | 'minhas'>('todas')
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [isChatOpen, setIsChatOpen] = useState(false)
   const [occurrences, setOccurrences] = useState<Occurrence[]>([])
   const [votedByMe, setVotedByMe] = useState<Set<string>>(new Set())
+  const [myOccurrenceIds, setMyOccurrenceIds] = useState<Set<string>>(
+    () => new Set(readJsonStorage<string[]>('zelabelem_my_occurrence_ids', []))
+  )
   const [theme, setTheme] = useState<'light' | 'dark'>('dark')
   const [prefilledData, setPrefilledData] = useState<Partial<Occurrence> | Record<string, unknown> | null>(null)
   const [selectedMapOccurrence, setSelectedMapOccurrence] = useState<Occurrence | null>(null)
 
-  // ─── Admin exclusive filter states ─────────────────────────────────────────
+  // Admin exclusive filter states
   const [adminStatusFilter, setAdminStatusFilter] = useState<'todos' | Occurrence['status']>('todos')
   const [adminSeverityFilter, setAdminSeverityFilter] = useState<'todas' | Occurrence['severity']>('todas')
   const [adminNeighborhoodFilter, setAdminNeighborhoodFilter] = useState<string>('todos')
   const [adminCategoryFilter, setAdminCategoryFilter] = useState<string>('todas')
+  const [adminSecretariatFilter, setAdminSecretariatFilter] = useState<string>(() =>
+    adminSession?.role === 'fiscal' && adminSession.secretariat ? adminSession.secretariat : 'todas'
+  )
+  const [adminSlaFilter, setAdminSlaFilter] = useState<'todos' | SlaStatus>('todos')
   const [adminSortBy, setAdminSortBy] = useState<'recentes' | 'antigas' | 'apoios'>('recentes')
 
   const currentUserName = useMemo(() => {
-    if (isAdmin) return 'Administrador'
+    if (isAdmin) return adminSession?.name || 'Administrador'
     if (!session?.user) return 'Convidado'
     const metadata = (session.user.user_metadata ?? {}) as Record<string, unknown>
     const fullName =
@@ -114,9 +168,9 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
       (metadata.name as string) ||
       (metadata.nome as string) ||
       session.user.email?.split('@')[0] ||
-      'Gabriel'
+      'Cidadão'
     return String(fullName).trim().split(' ')[0]
-  }, [session, isAdmin])
+  }, [session, isAdmin, adminSession])
 
   async function handleLogout() {
     if (isAdmin && onAdminLogout) {
@@ -128,90 +182,107 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
       return
     }
     if (isSupabaseConfigured) {
-      await supabase!.auth.signOut()
+      await supabase.auth.signOut()
     } else {
       window.location.reload()
     }
   }
 
-  const loadMockData = useCallback(() => {
-    const localVotes = localStorage.getItem('zelabelem_votes')
-    const votesSet = localVotes ? new Set<string>(JSON.parse(localVotes)) : new Set<string>()
+  const enrichWithLocalMetadata = useCallback((items: Occurrence[]): Occurrence[] => {
+    const statusOverrides = readJsonStorage<Record<string, Occurrence['status']>>('zelabelem_status_overrides', {})
+    const adminNotesMap = readJsonStorage<Record<string, string>>('zelabelem_admin_notes', {})
+    const editsMap = readJsonStorage<Record<string, { title?: string; description?: string }>>('zelabelem_occurrence_edits', {})
+    const protocolsMap = readJsonStorage<Record<string, string>>('zelabelem_protocols', {})
+    const timelinesMap = readJsonStorage<Record<string, OccurrenceEvent[]>>('zelabelem_timelines', {})
+    const techDataMap = readJsonStorage<Record<string, TechnicalUpdatePayload>>('zelabelem_technical_data', {})
+    const feedbackMap = readJsonStorage<Record<string, CitizenFeedback>>('zelabelem_citizen_feedback', {})
 
-    const localCounts = localStorage.getItem('zelabelem_vote_counts')
-    const countsMap: Record<string, number> = localCounts ? JSON.parse(localCounts) : {}
-
-    // Load persisted status overrides from admin
-    const savedStatuses = localStorage.getItem('zelabelem_status_overrides')
-    const statusOverrides: Record<string, Occurrence['status']> = savedStatuses
-      ? JSON.parse(savedStatuses)
-      : {}
-
-    // Load persisted admin notes
-    let adminNotesMap: Record<string, string> = {}
-    try {
-      const savedNotes = localStorage.getItem('zelabelem_admin_notes')
-      if (savedNotes) adminNotesMap = JSON.parse(savedNotes)
-    } catch { /* ignore */ }
-
-    // Load persisted edits (title / description)
-    let editsMap: Record<string, { title?: string; description?: string }> = {}
-    try {
-      const savedEdits = localStorage.getItem('zelabelem_occurrence_edits')
-      if (savedEdits) editsMap = JSON.parse(savedEdits)
-    } catch { /* ignore */ }
-
-    // Load deleted IDs
-    let deletedSet = new Set<string>()
-    try {
-      const savedDeleted = localStorage.getItem('zelabelem_deleted_ids')
-      if (savedDeleted) deletedSet = new Set(JSON.parse(savedDeleted))
-    } catch { /* ignore */ }
-
-    // Load locally created occurrences by user in demo
-    let localCreated: Occurrence[] = []
-    try {
-      const savedLocal = localStorage.getItem('zelabelem_local_occurrences')
-      if (savedLocal) {
-        localCreated = JSON.parse(savedLocal)
-      }
-    } catch (e) {
-      console.warn('Erro ao carregar zelabelem_local_occurrences:', e)
-    }
-
-    const allOccurrences = [...localCreated, ...mockOccurrences].filter((item) => !deletedSet.has(item.id))
-
-    const loaded = allOccurrences.map((item) => {
-      const added = votesSet.has(item.id) ? 1 : 0
-      const baseCount = countsMap[item.id] !== undefined ? countsMap[item.id] : item.supportCount
+    return items.map((item) => {
       const edited = editsMap[item.id]
+      const tech = techDataMap[item.id]
+      const finalStatus = statusOverrides[item.id] ?? item.status
+      const protocol = protocolsMap[item.id] ?? item.protocol ?? getDeterministicProtocol(item.id, item.createdAt)
+      const secretariat = (tech?.secretariat ?? item.secretariat ?? getSecretariatForCategory(item.category)) as OccurrenceSecretariat
+      const estimatedDate = tech?.estimatedDate ?? item.estimatedDate
+      const slaDeadline =
+        (estimatedDate ? `${estimatedDate}T18:00:00.000Z` : undefined) ??
+        item.slaDeadline ??
+        computeSlaDeadline(item.createdAt, item.severity)
+
+      const defaultTimeline: OccurrenceEvent[] = item.timeline?.length
+        ? item.timeline
+        : [
+            {
+              date: item.createdAt,
+              actor: 'citizen',
+              description: item.anonymous ? 'Ocorrência registrada anonimamente.' : 'Ocorrência registrada pelo cidadão.',
+            },
+            {
+              date: item.createdAt,
+              actor: 'system',
+              description: `Protocolo ${protocol} gerado e encaminhado para ${secretariat}.`,
+            },
+          ]
+
+      const extraTimeline = timelinesMap[item.id] ?? []
+      const mergedTimeline =
+        extraTimeline.length > 0 && extraTimeline.length >= defaultTimeline.length
+          ? extraTimeline
+          : [...defaultTimeline, ...extraTimeline.filter((e) => !defaultTimeline.some((d) => d.date === e.date && d.description === e.description))]
+
       return {
         ...item,
         title: edited?.title ?? item.title,
         description: edited?.description ?? item.description,
-        supportCount: Math.max(0, baseCount + added),
-        // Apply status override if admin changed it
-        status: statusOverrides[item.id] ?? item.status,
-        // Apply admin note if saved
+        status: finalStatus,
         adminNote: adminNotesMap[item.id] ?? item.adminNote,
+        protocol,
+        secretariat,
+        slaDeadline,
+        slaStatus: computeSlaStatus(slaDeadline, finalStatus),
+        timeline: mergedTimeline,
+        citizenFeedback: feedbackMap[item.id] ?? item.citizenFeedback,
+        technicalReport: tech?.technicalReport ?? item.technicalReport,
+        technicalReportBy: tech?.technicalReportBy ?? item.technicalReportBy,
+        estimatedDate,
+        afterImageUrl: tech?.afterImageUrl ?? item.afterImageUrl,
       }
     })
-
-    setOccurrences(loaded)
-    setVotedByMe(votesSet)
   }, [])
+
+  const loadMockData = useCallback(() => {
+    const localVotes = readJsonStorage<string[]>('zelabelem_votes', [])
+    const votesSet = new Set<string>(localVotes)
+    const countsMap = readJsonStorage<Record<string, number>>('zelabelem_vote_counts', {})
+    const deletedSet = new Set<string>(readJsonStorage<string[]>('zelabelem_deleted_ids', []))
+    const localCreated = readJsonStorage<Occurrence[]>('zelabelem_local_occurrences', [])
+
+    const baseList = [...localCreated, ...mockOccurrences]
+      .filter((item) => !deletedSet.has(item.id))
+      .map((item) => {
+        const added = votesSet.has(item.id) ? 1 : 0
+        const baseCount = countsMap[item.id] !== undefined ? countsMap[item.id] : item.supportCount
+        return {
+          ...item,
+          supportCount: Math.max(0, baseCount + added),
+        }
+      })
+
+    setOccurrences(enrichWithLocalMetadata(baseList))
+    setVotedByMe(votesSet)
+  }, [enrichWithLocalMetadata])
 
   const loadData = useCallback(async () => {
     if (isSupabaseConfigured) {
       try {
-        const { data: dbIssues, error: issuesError } = await supabase!
+        const { data: dbIssues, error: issuesError } = await supabase
           .from('issues')
           .select('*')
           .order('created_at', { ascending: false })
 
         if (issuesError) throw issuesError
 
-        const { data: dbVoteCounts, error: votesError } = await supabase!
+        const { data: dbVoteCounts, error: votesError } = await supabase
           .from('issue_vote_counts')
           .select('issue_id, count')
 
@@ -224,7 +295,7 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
 
         const votesSet = new Set<string>()
         if (currentUserId) {
-          const { data: dbUserVotes } = await supabase!
+          const { data: dbUserVotes } = await supabase
             .from('issue_votes')
             .select('issue_id')
             .eq('user_id', currentUserId)
@@ -236,26 +307,20 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
           }
         }
 
-        // Local notes fallback if column isn't in db yet
-        let adminNotesMap: Record<string, string> = {}
-        try {
-          const savedNotes = localStorage.getItem('zelabelem_admin_notes')
-          if (savedNotes) adminNotesMap = JSON.parse(savedNotes)
-        } catch { /* ignore */ }
-
         const mapped: Occurrence[] = ((dbIssues as DbIssue[]) ?? []).map((db: DbIssue) => {
-          let statusStr: 'aberta' | 'em análise' | 'resolvida' = 'aberta'
+          let statusStr: Occurrence['status'] = 'aberta'
           const dbStatus = String(db.status ?? '').toLowerCase().trim()
           if (dbStatus === 'resolvido' || dbStatus === 'resolvida') statusStr = 'resolvida'
           else if (dbStatus === 'em_analise' || dbStatus === 'em análise' || dbStatus === 'analise') statusStr = 'em análise'
 
-          let sevStr: 'baixa' | 'média' | 'alta' = 'baixa'
+          let sevStr: Occurrence['severity'] = 'baixa'
           const dbSev = String(db.severity ?? '').toLowerCase().trim()
           if (dbSev === 'critical' || dbSev === 'high' || dbSev === 'alta') sevStr = 'alta'
-          else if (dbSev === 'medium' || dbSev === 'média') sevStr = 'média'
+          else if (dbSev === 'medium' || dbSev === 'média' || dbSev === 'media') sevStr = 'média'
 
           return {
             id: String(db.id),
+            createdBy: db.user_id ?? undefined,
             title: db.title,
             description: db.description ?? '',
             category: db.category,
@@ -269,11 +334,20 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
             supportCount: votesMap[String(db.id)] ?? 0,
             anonymous: db.anonymous ?? false,
             imageUrl: db.photo_url ?? undefined,
-            adminNote: db.admin_note || adminNotesMap[String(db.id)] || undefined,
+            adminNote: db.admin_note ?? undefined,
+            protocol: db.protocol ?? undefined,
+            secretariat: (db.secretariat as OccurrenceSecretariat) ?? undefined,
+            slaDeadline: db.sla_deadline ?? undefined,
+            timeline: Array.isArray(db.timeline) ? db.timeline : undefined,
+            citizenFeedback: (db.citizen_feedback as CitizenFeedback) ?? undefined,
+            afterImageUrl: db.after_image_url ?? undefined,
+            technicalReport: db.technical_report ?? undefined,
+            technicalReportBy: db.technical_report_by ?? undefined,
+            estimatedDate: db.estimated_date ?? undefined,
           }
         })
 
-        setOccurrences(mapped)
+        setOccurrences(enrichWithLocalMetadata(mapped))
         setVotedByMe(votesSet)
       } catch (err) {
         console.error('Erro ao carregar dados do Supabase:', err)
@@ -282,19 +356,18 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
     } else {
       loadMockData()
     }
-  }, [currentUserId, loadMockData])
+  }, [currentUserId, loadMockData, enrichWithLocalMetadata])
 
   useEffect(() => {
     loadData()
 
     if (isSupabaseConfigured) {
-      const channel = supabase!
+      const channel = supabase
         .channel('schema-db-changes')
         .on(
           'postgres_changes',
           { event: '*', schema: 'public', table: 'issues' },
           () => {
-            console.log('Realtime change received on issues')
             loadData()
           }
         )
@@ -306,13 +379,21 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
     }
   }, [loadData])
 
+  const myDemands = useMemo(() => {
+    return occurrences.filter(
+      (item) => myOccurrenceIds.has(item.id) || (currentUserId && item.createdBy === currentUserId)
+    )
+  }, [occurrences, myOccurrenceIds, currentUserId])
+
   const filteredOccurrences = useMemo(() => {
-    let result = occurrences
+    let result = !isAdmin && citizenTab === 'minhas' ? myDemands : occurrences
 
     const term = search.trim().toLowerCase()
     if (term) {
       result = result.filter((item) => {
         const searchable = [
+          item.protocol ?? '',
+          item.secretariat ?? '',
           item.title,
           item.description,
           item.address,
@@ -321,12 +402,20 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
           item.status,
           item.severity,
           item.adminNote ?? '',
+          item.technicalReport ?? '',
         ]
           .join(' ')
           .toLowerCase()
 
         return searchable.includes(term)
       })
+    }
+
+    const protoTerm = protocolSearch.trim().toLowerCase()
+    if (protoTerm) {
+      result = result.filter((item) =>
+        (item.protocol ?? '').toLowerCase().includes(protoTerm)
+      )
     }
 
     if (isAdmin) {
@@ -341,6 +430,15 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
       }
       if (adminCategoryFilter !== 'todas') {
         result = result.filter((item) => item.category === adminCategoryFilter)
+      }
+      if (adminSecretariatFilter !== 'todas') {
+        result = result.filter((item) => (item.secretariat ?? 'Outros') === adminSecretariatFilter)
+      }
+      if (adminSlaFilter !== 'todos') {
+        result = result.filter((item) => {
+          if (item.status === 'resolvida') return adminSlaFilter === 'no_prazo'
+          return computeSlaStatus(item.slaDeadline, item.status) === adminSlaFilter
+        })
       }
 
       result = [...result].sort((a, b) => {
@@ -357,12 +455,17 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
     return result
   }, [
     occurrences,
+    myDemands,
+    citizenTab,
     search,
+    protocolSearch,
     isAdmin,
     adminStatusFilter,
     adminSeverityFilter,
     adminNeighborhoodFilter,
     adminCategoryFilter,
+    adminSecretariatFilter,
+    adminSlaFilter,
     adminSortBy,
   ])
 
@@ -388,16 +491,44 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
       adminSeverityFilter !== 'todas' ||
       adminNeighborhoodFilter !== 'todos' ||
       adminCategoryFilter !== 'todas' ||
+      adminSecretariatFilter !== 'todas' ||
+      adminSlaFilter !== 'todos' ||
       adminSortBy !== 'recentes'
     )
-  }, [adminStatusFilter, adminSeverityFilter, adminNeighborhoodFilter, adminCategoryFilter, adminSortBy])
+  }, [
+    adminStatusFilter,
+    adminSeverityFilter,
+    adminNeighborhoodFilter,
+    adminCategoryFilter,
+    adminSecretariatFilter,
+    adminSlaFilter,
+    adminSortBy,
+  ])
 
   function handleResetAdminFilters() {
     setAdminStatusFilter('todos')
     setAdminSeverityFilter('todas')
     setAdminNeighborhoodFilter('todos')
     setAdminCategoryFilter('todas')
+    setAdminSecretariatFilter('todas')
+    setAdminSlaFilter('todos')
     setAdminSortBy('recentes')
+  }
+
+  function appendTimelineEvent(id: string, event: OccurrenceEvent) {
+    const existing = occurrences.find((item) => item.id === id)
+    const nextTimeline = [...(existing?.timeline ?? []), event]
+    const timelinesMap = readJsonStorage<Record<string, OccurrenceEvent[]>>('zelabelem_timelines', {})
+    timelinesMap[id] = nextTimeline
+    writeJsonStorage('zelabelem_timelines', timelinesMap)
+
+    setOccurrences((prev) =>
+      prev.map((item) => {
+        if (item.id !== id) return item
+        const updatedTimeline = [...(item.timeline ?? []), event]
+        return { ...item, timeline: updatedTimeline }
+      })
+    )
   }
 
   function handleExportCsv() {
@@ -407,32 +538,45 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
     }
 
     const headers = [
-      'ID',
+      'Protocolo',
       'Título',
       'Descrição',
       'Categoria',
+      'Secretaria',
       'Bairro',
       'Endereço',
       'Severidade',
       'Status',
+      'Status SLA',
+      'Prazo SLA',
       'Apoiadores',
       'Data de Criação',
       'Resposta Oficial Admin',
+      'Relatório Técnico',
+      'Avaliação Cidadão',
     ]
 
-    const rows = filteredOccurrences.map((item) => [
-      `"${item.id}"`,
-      `"${item.title.replace(/"/g, '""')}"`,
-      `"${(item.description || '').replace(/"/g, '""')}"`,
-      `"${item.category}"`,
-      `"${item.neighborhood}"`,
-      `"${(item.address || '').replace(/"/g, '""')}"`,
-      `"${item.severity}"`,
-      `"${item.status}"`,
-      item.supportCount,
-      `"${new Date(item.createdAt).toLocaleString('pt-BR')}"`,
-      `"${(item.adminNote || '').replace(/"/g, '""')}"`,
-    ])
+    const rows = filteredOccurrences.map((item) => {
+      const slaSt = computeSlaStatus(item.slaDeadline, item.status)
+      return [
+        `"${item.protocol || item.id}"`,
+        `"${item.title.replace(/"/g, '""')}"`,
+        `"${(item.description || '').replace(/"/g, '""')}"`,
+        `"${item.category}"`,
+        `"${item.secretariat || 'Outros'}"`,
+        `"${item.neighborhood}"`,
+        `"${(item.address || '').replace(/"/g, '""')}"`,
+        `"${item.severity}"`,
+        `"${item.status}"`,
+        `"${item.status === 'resolvida' ? 'Concluído' : SLA_STATUS_LABELS[slaSt]}"`,
+        `"${item.slaDeadline ? new Date(item.slaDeadline).toLocaleDateString('pt-BR') : '—'}"`,
+        item.supportCount,
+        `"${new Date(item.createdAt).toLocaleString('pt-BR')}"`,
+        `"${(item.adminNote || '').replace(/"/g, '""')}"`,
+        `"${(item.technicalReport || '').replace(/"/g, '""')}"`,
+        `"${item.citizenFeedback ? CITIZEN_FEEDBACK_LABELS[item.citizenFeedback] : '—'}"`,
+      ]
+    })
 
     const csvContent = '\uFEFF' + [headers.join(';'), ...rows.map((r) => r.join(';'))].join('\r\n')
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
@@ -469,8 +613,8 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
 
     setOccurrences((prev) =>
       prev.map((item) =>
-        item.id === id ? { ...item, supportCount: item.supportCount + (shouldVote ? 1 : -1) } : item,
-      ),
+        item.id === id ? { ...item, supportCount: item.supportCount + (shouldVote ? 1 : -1) } : item
+      )
     )
 
     setVotedByMe((prev) => {
@@ -483,13 +627,13 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
     if (isSupabaseConfigured && currentUserId) {
       try {
         if (shouldVote) {
-          const { error } = await supabase!
+          const { error } = await supabase
             .from('issue_votes')
             .insert({ issue_id: id, user_id: currentUserId })
 
           if (error && error.code !== '23505') throw error
         } else {
-          const { error } = await supabase!
+          const { error } = await supabase
             .from('issue_votes')
             .delete()
             .eq('issue_id', id)
@@ -502,37 +646,58 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
         loadData()
       }
     } else {
-      const localVotes = localStorage.getItem('zelabelem_votes')
-      const votesSet = localVotes ? new Set<string>(JSON.parse(localVotes)) : new Set<string>()
+      const votesSet = new Set<string>(readJsonStorage<string[]>('zelabelem_votes', []))
       if (shouldVote) votesSet.add(id)
       else votesSet.delete(id)
-      localStorage.setItem('zelabelem_votes', JSON.stringify(Array.from(votesSet)))
+      writeJsonStorage('zelabelem_votes', Array.from(votesSet))
 
-      const localCounts = localStorage.getItem('zelabelem_vote_counts')
-      const countsMap: Record<string, number> = localCounts ? JSON.parse(localCounts) : {}
+      const countsMap = readJsonStorage<Record<string, number>>('zelabelem_vote_counts', {})
       const target = occurrences.find((x) => x.id === id)
       if (target) {
         countsMap[id] = target.supportCount + (shouldVote ? 1 : -1)
-        localStorage.setItem('zelabelem_vote_counts', JSON.stringify(countsMap))
+        writeJsonStorage('zelabelem_vote_counts', countsMap)
       }
     }
   }
 
-  // ─── Admin: change occurrence status ──────────────────────────────────────
+  // Admin: change occurrence status + auto timeline log
   async function handleChangeStatus(id: string, newStatus: Occurrence['status']) {
-    // Optimistic update
+    const statusLabelMap: Record<Occurrence['status'], string> = {
+      aberta: 'Aberta',
+      'em análise': 'Em análise',
+      resolvida: 'Resolvida',
+    }
+
     setOccurrences((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, status: newStatus } : item))
+      prev.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              status: newStatus,
+              slaStatus: computeSlaStatus(item.slaDeadline, newStatus),
+            }
+          : item
+      )
     )
+
+    appendTimelineEvent(id, {
+      date: new Date().toISOString(),
+      actor: 'admin',
+      actorName: adminSession?.institution || adminSession?.name || 'Administração',
+      description: `Status atualizado para "${statusLabelMap[newStatus]}".`,
+    })
+
+    const statusOverrides = readJsonStorage<Record<string, Occurrence['status']>>('zelabelem_status_overrides', {})
+    statusOverrides[id] = newStatus
+    writeJsonStorage('zelabelem_status_overrides', statusOverrides)
 
     if (isSupabaseConfigured) {
       try {
-        // Map display status to DB status
         let dbStatus = 'aberto'
         if (newStatus === 'em análise') dbStatus = 'em_analise'
         else if (newStatus === 'resolvida') dbStatus = 'resolvido'
 
-        const { data, error } = await supabase!
+        const { data, error } = await supabase
           .from('issues')
           .update({ status: dbStatus })
           .eq('id', id)
@@ -546,36 +711,24 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
         const errorMessage = err instanceof Error ? err.message : String(err)
         console.error('Erro ao atualizar status no Supabase:', err)
         alert(`Não foi possível atualizar o status no banco de dados: ${errorMessage}`)
-        // Revert on error
         await loadData()
       }
-    } else {
-      // Persist status override in localStorage for mock data
-      const savedStatuses = localStorage.getItem('zelabelem_status_overrides')
-      const statusOverrides: Record<string, Occurrence['status']> = savedStatuses
-        ? JSON.parse(savedStatuses)
-        : {}
-      statusOverrides[id] = newStatus
-      localStorage.setItem('zelabelem_status_overrides', JSON.stringify(statusOverrides))
     }
   }
 
-  // ─── Admin: delete occurrence ──────────────────────────────────────────────
+  // Admin: delete occurrence (gestor only)
   async function handleDelete(id: string) {
     setOccurrences((prev) => prev.filter((item) => item.id !== id))
 
-    try {
-      const savedDeleted = localStorage.getItem('zelabelem_deleted_ids')
-      const deletedList: string[] = savedDeleted ? JSON.parse(savedDeleted) : []
-      if (!deletedList.includes(id)) {
-        deletedList.push(id)
-        localStorage.setItem('zelabelem_deleted_ids', JSON.stringify(deletedList))
-      }
-    } catch { /* ignore */ }
+    const deletedList = readJsonStorage<string[]>('zelabelem_deleted_ids', [])
+    if (!deletedList.includes(id)) {
+      deletedList.push(id)
+      writeJsonStorage('zelabelem_deleted_ids', deletedList)
+    }
 
     if (isSupabaseConfigured) {
       try {
-        const { error } = await supabase!.from('issues').delete().eq('id', id)
+        const { error } = await supabase.from('issues').delete().eq('id', id)
         if (error) throw error
       } catch (err) {
         console.error('Erro ao excluir ocorrência:', err)
@@ -583,30 +736,24 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
         await loadData()
       }
     } else {
-      try {
-        const saved = localStorage.getItem('zelabelem_local_occurrences')
-        const list: Occurrence[] = saved ? JSON.parse(saved) : []
-        localStorage.setItem('zelabelem_local_occurrences', JSON.stringify(list.filter((o) => o.id !== id)))
-      } catch { /* ignore */ }
+      const list = readJsonStorage<Occurrence[]>('zelabelem_local_occurrences', [])
+      writeJsonStorage('zelabelem_local_occurrences', list.filter((o) => o.id !== id))
     }
   }
 
-  // ─── Admin: edit occurrence title/description ─────────────────────────────
+  // Admin: edit occurrence title/description
   async function handleEdit(id: string, title: string, description: string) {
     setOccurrences((prev) =>
       prev.map((item) => (item.id === id ? { ...item, title, description } : item))
     )
 
-    try {
-      const savedEdits = localStorage.getItem('zelabelem_occurrence_edits')
-      const edits: Record<string, { title?: string; description?: string }> = savedEdits ? JSON.parse(savedEdits) : {}
-      edits[id] = { title, description }
-      localStorage.setItem('zelabelem_occurrence_edits', JSON.stringify(edits))
-    } catch { /* ignore */ }
+    const edits = readJsonStorage<Record<string, { title?: string; description?: string }>>('zelabelem_occurrence_edits', {})
+    edits[id] = { title, description }
+    writeJsonStorage('zelabelem_occurrence_edits', edits)
 
     if (isSupabaseConfigured) {
       try {
-        const { error } = await supabase!
+        const { error } = await supabase
           .from('issues')
           .update({ title, description })
           .eq('id', id)
@@ -617,47 +764,159 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
         await loadData()
       }
     } else {
-      try {
-        const saved = localStorage.getItem('zelabelem_local_occurrences')
-        const list: Occurrence[] = saved ? JSON.parse(saved) : []
-        localStorage.setItem(
-          'zelabelem_local_occurrences',
-          JSON.stringify(list.map((o) => (o.id === id ? { ...o, title, description } : o)))
-        )
-      } catch { /* ignore */ }
+      const list = readJsonStorage<Occurrence[]>('zelabelem_local_occurrences', [])
+      writeJsonStorage(
+        'zelabelem_local_occurrences',
+        list.map((o) => (o.id === id ? { ...o, title, description } : o))
+      )
     }
   }
 
-  // ─── Admin: save official note ────────────────────────────────────────────
+  // Admin: save official note
   async function handleSaveNote(id: string, note: string) {
     setOccurrences((prev) =>
       prev.map((item) => (item.id === id ? { ...item, adminNote: note } : item))
     )
 
-    try {
-      const saved = localStorage.getItem('zelabelem_admin_notes')
-      const notes: Record<string, string> = saved ? JSON.parse(saved) : {}
-      notes[id] = note
-      localStorage.setItem('zelabelem_admin_notes', JSON.stringify(notes))
-    } catch { /* ignore */ }
+    appendTimelineEvent(id, {
+      date: new Date().toISOString(),
+      actor: 'admin',
+      actorName: adminSession?.institution || adminSession?.name || 'Administração',
+      description: 'Nota oficial publicada pela equipe gestora.',
+    })
+
+    const notes = readJsonStorage<Record<string, string>>('zelabelem_admin_notes', {})
+    notes[id] = note
+    writeJsonStorage('zelabelem_admin_notes', notes)
 
     if (isSupabaseConfigured) {
       try {
-        const { error } = await supabase!
-          .from('issues')
-          .update({ admin_note: note })
-          .eq('id', id)
-        if (error) throw error
+        await supabase.from('issues').update({ admin_note: note }).eq('id', id)
       } catch (err) {
         console.error('Erro ao salvar nota admin:', err)
-        // Non-critical: column may not exist yet — fail silently
       }
     }
   }
 
+  // Admin: save technical routing, report, deadline & after-work image
+  async function handleSaveTechnical(id: string, data: TechnicalUpdatePayload) {
+    const newSlaDeadline = data.estimatedDate ? `${data.estimatedDate}T18:00:00.000Z` : undefined
+
+    setOccurrences((prev) =>
+      prev.map((item) => {
+        if (item.id !== id) return item
+        const updatedDeadline = newSlaDeadline ?? item.slaDeadline
+        return {
+          ...item,
+          ...data,
+          slaDeadline: updatedDeadline,
+          slaStatus: computeSlaStatus(updatedDeadline, item.status),
+        }
+      })
+    )
+
+    const summaryParts: string[] = []
+    if (data.secretariat) summaryParts.push(`encaminhado para ${data.secretariat}`)
+    if (data.technicalReport) summaryParts.push('relatório técnico registrado')
+    if (data.afterImageUrl) summaryParts.push('foto pós-obra anexada')
+    if (data.estimatedDate) {
+      summaryParts.push(
+        `prazo ajustado para ${new Date(`${data.estimatedDate}T12:00:00`).toLocaleDateString('pt-BR')}`
+      )
+    }
+
+    appendTimelineEvent(id, {
+      date: new Date().toISOString(),
+      actor: 'admin',
+      actorName: data.technicalReportBy || adminSession?.institution || adminSession?.name || 'Equipe Técnica',
+      description:
+        summaryParts.length > 0
+          ? `Atualização técnica: ${summaryParts.join(', ')}.`
+          : 'Dados técnicos atualizados.',
+    })
+
+    const techMap = readJsonStorage<Record<string, TechnicalUpdatePayload>>('zelabelem_technical_data', {})
+    techMap[id] = { ...(techMap[id] ?? {}), ...data }
+    writeJsonStorage('zelabelem_technical_data', techMap)
+
+    if (isSupabaseConfigured) {
+      try {
+        await supabase
+          .from('issues')
+          .update({
+            secretariat: data.secretariat,
+            technical_report: data.technicalReport,
+            technical_report_by: data.technicalReportBy,
+            estimated_date: data.estimatedDate,
+            sla_deadline: newSlaDeadline,
+            after_image_url: data.afterImageUrl,
+          })
+          .eq('id', id)
+      } catch {
+        /* ignore if extra columns haven't been migrated in Postgres yet */
+      }
+    }
+  }
+
+  // Citizen: save resolution evaluation feedback
+  async function handleSaveCitizenFeedback(id: string, feedback: CitizenFeedback) {
+    setOccurrences((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, citizenFeedback: feedback } : item))
+    )
+
+    appendTimelineEvent(id, {
+      date: new Date().toISOString(),
+      actor: 'citizen',
+      actorName: currentUserName,
+      description: `Cidadão avaliou a resolução: ${CITIZEN_FEEDBACK_LABELS[feedback]}.`,
+    })
+
+    const feedbackMap = readJsonStorage<Record<string, CitizenFeedback>>('zelabelem_citizen_feedback', {})
+    feedbackMap[id] = feedback
+    writeJsonStorage('zelabelem_citizen_feedback', feedbackMap)
+
+    if (isSupabaseConfigured) {
+      try {
+        await supabase.from('issues').update({ citizen_feedback: feedback }).eq('id', id)
+      } catch {
+        /* ignore if extra column not yet in Postgres */
+      }
+    }
+  }
 
   async function handleCreateOccurrence(newOccurrence: Occurrence) {
     setOccurrences((prev) => [newOccurrence, ...prev])
+
+    const registerOwnership = (occId: string) => {
+      setMyOccurrenceIds((prev) => {
+        const next = new Set(prev)
+        next.add(occId)
+        writeJsonStorage('zelabelem_my_occurrence_ids', Array.from(next))
+        return next
+      })
+
+      if (newOccurrence.protocol) {
+        const protocolsMap = readJsonStorage<Record<string, string>>('zelabelem_protocols', {})
+        protocolsMap[occId] = newOccurrence.protocol
+        writeJsonStorage('zelabelem_protocols', protocolsMap)
+      }
+      if (newOccurrence.timeline) {
+        const timelinesMap = readJsonStorage<Record<string, OccurrenceEvent[]>>('zelabelem_timelines', {})
+        timelinesMap[occId] = newOccurrence.timeline
+        writeJsonStorage('zelabelem_timelines', timelinesMap)
+      }
+      if (newOccurrence.secretariat || newOccurrence.slaDeadline) {
+        const techMap = readJsonStorage<Record<string, TechnicalUpdatePayload>>('zelabelem_technical_data', {})
+        techMap[occId] = {
+          ...(techMap[occId] ?? {}),
+          secretariat: newOccurrence.secretariat,
+          estimatedDate: newOccurrence.slaDeadline?.slice(0, 10),
+        }
+        writeJsonStorage('zelabelem_technical_data', techMap)
+      }
+    }
+
+    registerOwnership(newOccurrence.id)
 
     if (isSupabaseConfigured && currentUserId) {
       try {
@@ -680,21 +939,40 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
           photo_url: newOccurrence.imageUrl || null,
         }
 
-        const { error } = await supabase!.from('issues').insert(payload)
+        const { data: inserted, error } = await supabase
+          .from('issues')
+          .insert(payload)
+          .select('id')
+          .single()
+
         if (error) throw error
+
+        if (inserted?.id) {
+          const dbId = String(inserted.id)
+          registerOwnership(dbId)
+          try {
+            await supabase
+              .from('issues')
+              .update({
+                protocol: newOccurrence.protocol,
+                secretariat: newOccurrence.secretariat,
+                sla_deadline: newOccurrence.slaDeadline,
+                timeline: newOccurrence.timeline,
+              })
+              .eq('id', inserted.id)
+          } catch {
+            /* non-blocking if extended columns not in DB yet */
+          }
+        }
+
         await loadData()
       } catch (err) {
         console.error('Erro ao criar ocorrência no Supabase:', err)
         alert('Ocorrência criada localmente, mas houve um erro ao enviar para o banco de dados.')
       }
     } else {
-      try {
-        const savedLocal = localStorage.getItem('zelabelem_local_occurrences')
-        const list: Occurrence[] = savedLocal ? JSON.parse(savedLocal) : []
-        localStorage.setItem('zelabelem_local_occurrences', JSON.stringify([newOccurrence, ...list]))
-      } catch (err) {
-        console.warn('Falha ao salvar ocorrência localmente:', err)
-      }
+      const list = readJsonStorage<Occurrence[]>('zelabelem_local_occurrences', [])
+      writeJsonStorage('zelabelem_local_occurrences', [newOccurrence, ...list])
     }
   }
 
@@ -703,6 +981,14 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
     setIsChatOpen(false)
     setIsModalOpen(true)
   }
+
+  const liveSelectedMapOccurrence = useMemo(
+    () =>
+      selectedMapOccurrence
+        ? occurrences.find((o) => o.id === selectedMapOccurrence.id) ?? selectedMapOccurrence
+        : null,
+    [occurrences, selectedMapOccurrence]
+  )
 
   return (
     <div className={`dashboard ${theme}`}>
@@ -718,74 +1004,88 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
 
       <main className="page-shell">
         {isAdmin && (
-          <div className="admin-banner" style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", justifyContent: "space-between" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <div
+            className="admin-banner"
+            style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', justifyContent: 'space-between' }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <Shield size={20} color="#f59e0b" />
               <div>
                 <div>
-                  Você está no <strong>Modo {adminSession?.roleTitle || "Administrador"}</strong> &bull; <span style={{ color: "#fef08a" }}>{adminSession?.institution || "Prefeitura Municipal de Belém"}</span>
+                  Você está no <strong>Modo {adminSession?.roleTitle || 'Administrador'}</strong> &bull;{' '}
+                  <span style={{ color: theme === 'dark' ? '#fef08a' : '#b45309', fontWeight: 600 }}>
+                    {adminSession?.institution || 'Prefeitura Municipal de Belém'}
+                  </span>
                 </div>
                 <div style={{ fontSize: 12, opacity: 0.85, marginTop: 2 }}>
-                  {adminSession?.role === "fiscal"
-                    ? "Nível Fiscal / Operador: Atualização de status e emissão de Resposta Oficial. (Exclusão restrita a Gestores)"
-                    : "Nível Gestor Geral: Acesso integral — alteração de status, resposta oficial, relatórios e exclusão."}
+                  {adminSession?.role === 'fiscal'
+                    ? `Nível Fiscal / Operador: Atualização de status, parecer técnico e resposta oficial.${
+                        adminSession.secretariat ? ` Filtro inicial: ${adminSession.secretariat}.` : ''
+                      } (Exclusão restrita a Gestores)`
+                    : 'Nível Gestor Geral: Acesso integral — roteamento entre secretarias, relatórios, controle de SLA e exclusão.'}
                 </div>
               </div>
             </div>
-            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-              <span style={{
-                fontSize: 11,
-                padding: "3px 8px",
-                borderRadius: 8,
-                background: adminSession?.role === "fiscal" ? "rgba(59,130,246,0.2)" : "rgba(245,158,11,0.2)",
-                color: adminSession?.role === "fiscal" ? "#93c5fd" : "#fde047",
-                border: "1px solid currentColor"
-              }}>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <span
+                style={{
+                  fontSize: 11,
+                  padding: '3px 8px',
+                  borderRadius: 8,
+                  background: adminSession?.role === 'fiscal' ? 'rgba(59,130,246,0.2)' : 'rgba(245,158,11,0.2)',
+                  color: adminSession?.role === 'fiscal' ? '#93c5fd' : '#fde047',
+                  border: '1px solid currentColor',
+                }}
+              >
                 {adminSession?.email}
               </span>
             </div>
           </div>
         )}
 
-        <div className="metrics-grid">
-          <MetricCard
-            title="Ocorrências ativas"
-            value={metrics.active}
-            subtitle="Ainda não resolvidas"
-            icon={<Activity size={18} />}
-          />
-          <MetricCard
-            title="Resolvidas no mês"
-            value={metrics.resolvedThisMonth}
-            subtitle="Acompanhamento mensal"
-            icon={<ShieldAlert size={18} />}
-          />
-          <MetricCard
-            title="Tempo médio"
-            value={`${metrics.avgDays} dias`}
-            subtitle="Estimativa de resolução"
-            icon={<Clock3 size={18} />}
-          />
-          <MetricCard
-            title="Bairro com mais ocorrências"
-            value={metrics.topNeighborhood}
-            subtitle="Maior concentração"
-            icon={<MapPinned size={18} />}
-          />
-          <MetricCard
-            title="Categoria mais frequente"
-            value={metrics.topCategory}
-            subtitle="Problema dominante"
-            icon={<AlertTriangle size={18} />}
-          />
-        </div>
+        {isAdmin ? (
+          <AdminAnalytics occurrences={occurrences} theme={theme} />
+        ) : (
+          <div className="metrics-grid">
+            <MetricCard
+              title="Ocorrências ativas"
+              value={metrics.active}
+              subtitle="Ainda não resolvidas"
+              icon={<Activity size={18} />}
+            />
+            <MetricCard
+              title="Resolvidas no mês"
+              value={metrics.resolvedThisMonth}
+              subtitle="Acompanhamento mensal"
+              icon={<ShieldAlert size={18} />}
+            />
+            <MetricCard
+              title="Tempo médio"
+              value={`${metrics.avgDays} dias`}
+              subtitle="Estimativa de resolução"
+              icon={<Clock3 size={18} />}
+            />
+            <MetricCard
+              title="Bairro com mais ocorrências"
+              value={metrics.topNeighborhood}
+              subtitle="Maior concentração"
+              icon={<MapPinned size={18} />}
+            />
+            <MetricCard
+              title="Categoria mais frequente"
+              value={metrics.topCategory}
+              subtitle="Problema dominante"
+              icon={<AlertTriangle size={18} />}
+            />
+          </div>
+        )}
 
         {isAdmin && (
           <div className="admin-toolbar-card">
             <div className="admin-toolbar-header">
               <div className="admin-toolbar-title-wrap">
                 <SlidersHorizontal size={16} className="admin-toolbar-icon" />
-                <span className="admin-toolbar-title">Painel de Gestão & Filtros Avançados</span>
+                <span className="admin-toolbar-title">Painel de Gestão, Roteamento & Filtros Avançados</span>
                 <span className="admin-toolbar-badge">Exclusivo Admin</span>
               </div>
               <div className="admin-toolbar-actions">
@@ -811,6 +1111,23 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
             </div>
 
             <div className="admin-filter-grid">
+              {/* Secretaria Responsável */}
+              <div className="admin-filter-field">
+                <label className="admin-filter-label">Secretaria Responsável</label>
+                <select
+                  value={adminSecretariatFilter}
+                  onChange={(e) => setAdminSecretariatFilter(e.target.value)}
+                  className="admin-filter-select"
+                >
+                  <option value="todas">Todas as secretarias</option>
+                  {SECRETARIATS.map((sec) => (
+                    <option key={sec} value={sec}>
+                      {SECRETARIAT_LABELS[sec]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
               {/* Status */}
               <div className="admin-filter-field">
                 <label className="admin-filter-label">Status</label>
@@ -823,6 +1140,21 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
                   <option value="aberta">Aberta</option>
                   <option value="em análise">Em análise</option>
                   <option value="resolvida">Resolvida</option>
+                </select>
+              </div>
+
+              {/* Prazo SLA */}
+              <div className="admin-filter-field">
+                <label className="admin-filter-label">Prazo (SLA)</label>
+                <select
+                  value={adminSlaFilter}
+                  onChange={(e) => setAdminSlaFilter(e.target.value as 'todos' | SlaStatus)}
+                  className="admin-filter-select"
+                >
+                  <option value="todos">Todos os prazos</option>
+                  <option value="atrasado">Em atraso</option>
+                  <option value="proximo">Próximo do limite</option>
+                  <option value="no_prazo">No prazo</option>
                 </select>
               </div>
 
@@ -893,12 +1225,30 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
             {hasActiveAdminFilters && (
               <div className="admin-filter-active-summary">
                 <span>Filtrando por: </span>
-                {adminStatusFilter !== 'todos' && <span className="admin-filter-pill">Status: {adminStatusFilter}</span>}
-                {adminSeverityFilter !== 'todas' && <span className="admin-filter-pill">Severidade: {adminSeverityFilter}</span>}
-                {adminNeighborhoodFilter !== 'todos' && <span className="admin-filter-pill">Bairro: {adminNeighborhoodFilter}</span>}
-                {adminCategoryFilter !== 'todas' && <span className="admin-filter-pill">Categoria: {adminCategoryFilter}</span>}
-                {adminSortBy !== 'recentes' && <span className="admin-filter-pill">Ordem: {adminSortBy}</span>}
-                <span className="admin-filter-count">({filteredOccurrences.length} de {occurrences.length} encontradas)</span>
+                {adminSecretariatFilter !== 'todas' && (
+                  <span className="admin-filter-pill">Secretaria: {adminSecretariatFilter}</span>
+                )}
+                {adminStatusFilter !== 'todos' && (
+                  <span className="admin-filter-pill">Status: {adminStatusFilter}</span>
+                )}
+                {adminSlaFilter !== 'todos' && (
+                  <span className="admin-filter-pill">SLA: {SLA_STATUS_LABELS[adminSlaFilter]}</span>
+                )}
+                {adminSeverityFilter !== 'todas' && (
+                  <span className="admin-filter-pill">Severidade: {adminSeverityFilter}</span>
+                )}
+                {adminNeighborhoodFilter !== 'todos' && (
+                  <span className="admin-filter-pill">Bairro: {adminNeighborhoodFilter}</span>
+                )}
+                {adminCategoryFilter !== 'todas' && (
+                  <span className="admin-filter-pill">Categoria: {adminCategoryFilter}</span>
+                )}
+                {adminSortBy !== 'recentes' && (
+                  <span className="admin-filter-pill">Ordem: {adminSortBy}</span>
+                )}
+                <span className="admin-filter-count">
+                  ({filteredOccurrences.length} de {occurrences.length} encontradas)
+                </span>
               </div>
             )}
           </div>
@@ -906,24 +1256,80 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
 
         <div className="main-grid">
           <section className="panel">
-            <div className="panel-header">
+            <div className="panel-header" style={{ flexWrap: 'wrap', gap: 10 }}>
               <div>
-                <h2 className="panel-title">Ocorrências</h2>
+                <h2 className="panel-title">
+                  {!isAdmin && citizenTab === 'minhas' ? 'Minhas Demandas' : 'Ocorrências'}
+                </h2>
                 <p className="panel-subtitle">
                   {filteredOccurrences.length} resultado(s) exibido(s)
                 </p>
               </div>
+
+              {!isAdmin && (
+                <div className="citizen-tabs">
+                  <button
+                    type="button"
+                    className={`citizen-tab-btn${citizenTab === 'todas' ? ' active' : ''}`}
+                    onClick={() => setCitizenTab('todas')}
+                  >
+                    <ListFilter size={13} />
+                    Todas ({occurrences.length})
+                  </button>
+                  <button
+                    type="button"
+                    className={`citizen-tab-btn${citizenTab === 'minhas' ? ' active' : ''}`}
+                    onClick={() => setCitizenTab('minhas')}
+                  >
+                    <ClipboardList size={13} />
+                    Minhas Demandas ({myDemands.length})
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Protocol quick lookup bar */}
+            <div className="protocol-search-wrap">
+              <Search size={14} className="protocol-search-icon" />
+              <input
+                type="text"
+                className="protocol-search-input"
+                placeholder="Consultar por protocolo (ex: BEL-2026-04821)"
+                value={protocolSearch}
+                onChange={(e) => setProtocolSearch(e.target.value)}
+                aria-label="Consultar por número de protocolo"
+              />
+              {protocolSearch && (
+                <button
+                  type="button"
+                  onClick={() => setProtocolSearch('')}
+                  className="protocol-search-clear"
+                  aria-label="Limpar busca por protocolo"
+                >
+                  <X size={13} />
+                </button>
+              )}
             </div>
 
             <OccurrenceList
               occurrences={filteredOccurrences}
               onSupport={handleSupport}
               votedByMe={votedByMe}
+              myOccurrenceIds={myOccurrenceIds}
+              currentUserId={currentUserId}
               isAdmin={isAdmin}
+              showLastEvent={!isAdmin && citizenTab === 'minhas'}
+              emptyMessage={
+                !isAdmin && citizenTab === 'minhas' && !protocolSearch.trim() && !search.trim()
+                  ? 'Você ainda não registrou nenhuma ocorrência neste acesso. Clique em "Reportar ocorrência" para gerar seu primeiro protocolo.'
+                  : 'Nenhuma ocorrência encontrada para essa busca.'
+              }
               onChangeStatus={handleChangeStatus}
               onDelete={adminSession?.role === 'fiscal' ? undefined : handleDelete}
               onEdit={handleEdit}
               onSaveNote={handleSaveNote}
+              onSaveTechnical={handleSaveTechnical}
+              onSaveCitizenFeedback={handleSaveCitizenFeedback}
               theme={theme}
             />
           </section>
@@ -991,21 +1397,29 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
           onCreate={handleCreateOccurrence}
           initialData={prefilledData}
           theme={theme}
+          currentUserId={currentUserId}
+          currentUserName={currentUserName}
         />
       ) : null}
 
       {/* Detail modal opened when clicking a map pin */}
-      {selectedMapOccurrence && (
+      {liveSelectedMapOccurrence && (
         <OccurrenceDetailModal
-          occurrence={selectedMapOccurrence}
+          occurrence={liveSelectedMapOccurrence}
           onClose={() => setSelectedMapOccurrence(null)}
           onSupport={handleSupport}
-          isSupported={votedByMe.has(selectedMapOccurrence.id)}
+          isSupported={votedByMe.has(liveSelectedMapOccurrence.id)}
           isAdmin={isAdmin}
+          canGiveFeedback={Boolean(
+            myOccurrenceIds.has(liveSelectedMapOccurrence.id) ||
+              (currentUserId && liveSelectedMapOccurrence.createdBy === currentUserId)
+          )}
           onChangeStatus={handleChangeStatus}
-          onDelete={handleDelete}
+          onDelete={adminSession?.role === 'fiscal' ? undefined : handleDelete}
           onEdit={handleEdit}
           onSaveNote={handleSaveNote}
+          onSaveTechnical={handleSaveTechnical}
+          onSaveCitizenFeedback={handleSaveCitizenFeedback}
           theme={theme}
         />
       )}
