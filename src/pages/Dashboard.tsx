@@ -201,17 +201,20 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
   }, [session, isAdmin, adminSession])
 
   async function handleLogout() {
-    if (isAdmin && onAdminLogout) {
-      onAdminLogout()
-      return
-    }
-    if (onCitizenLogout) {
-      onCitizenLogout()
-      return
-    }
-    if (isSupabaseConfigured) {
-      await supabase.auth.signOut()
-    } else {
+    try {
+      if (isAdmin && onAdminLogout) {
+        onAdminLogout()
+        return
+      }
+      if (onCitizenLogout) {
+        onCitizenLogout()
+        return
+      }
+      localStorage.removeItem('zelabelem_guest_mode')
+      if (isSupabaseConfigured) {
+        await supabase.auth.signOut()
+      }
+    } finally {
       window.location.reload()
     }
   }

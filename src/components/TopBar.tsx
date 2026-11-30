@@ -23,17 +23,23 @@ function TopBar({
   onLogout,
   isAdmin = false,
 }: TopBarProps) {
-  const [menuOpen, setMenuOpen]     = useState(false)
-  const [searchOpen, setSearchOpen] = useState(false)
-  const menuRef       = useRef<HTMLDivElement>(null)
+  const [desktopMenuOpen, setDesktopMenuOpen] = useState(false)
+  const [mobileMenuOpen, setMobileMenuOpen]   = useState(false)
+  const [searchOpen, setSearchOpen]           = useState(false)
+
+  const desktopMenuRef = useRef<HTMLDivElement>(null)
+  const mobileMenuRef  = useRef<HTMLDivElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
   const isDark = theme === 'dark'
 
-  /* close menu on outside click */
+  /* close menus on outside click */
   useEffect(() => {
     function outside(e: MouseEvent) {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setMenuOpen(false)
+      if (desktopMenuRef.current && !desktopMenuRef.current.contains(e.target as Node)) {
+        setDesktopMenuOpen(false)
+      }
+      if (mobileMenuRef.current && !mobileMenuRef.current.contains(e.target as Node)) {
+        setMobileMenuOpen(false)
       }
     }
     document.addEventListener('mousedown', outside)
@@ -108,18 +114,24 @@ function TopBar({
         <button className="icon-button" aria-label="Notificações">
           <Bell size={18} />
         </button>
-        <div className="profile-menu-container" ref={menuRef}>
+        <div className="profile-menu-container" ref={desktopMenuRef}>
           <button
             className={`profile-button${isAdmin ? ' profile-button--admin' : ''}`}
-            onClick={() => setMenuOpen(p => !p)}
+            onClick={() => setDesktopMenuOpen(p => !p)}
             aria-label="Menu do usuário"
-            aria-expanded={menuOpen}
+            aria-expanded={desktopMenuOpen}
           >
             {isAdmin ? <ShieldCheck size={18} /> : <UserCircle2 size={18} />}
             <span className="profile-button-name">{userName}</span>
             {isAdmin && <span className="admin-badge-pill">Admin</span>}
           </button>
-          {menuOpen && <DropdownMenu isAdmin={isAdmin} onClose={() => setMenuOpen(false)} onLogout={onLogout} />}
+          {desktopMenuOpen && (
+            <DropdownMenu
+              isAdmin={isAdmin}
+              onClose={() => setDesktopMenuOpen(false)}
+              onLogout={onLogout}
+            />
+          )}
         </div>
       </div>
 
@@ -129,18 +141,18 @@ function TopBar({
           <Search size={20} />
         </button>
 
-        <div className="profile-menu-container" ref={menuRef}>
+        <div className="profile-menu-container" ref={mobileMenuRef}>
           <button
             className="icon-button topbar-hamburger"
-            onClick={() => setMenuOpen(p => !p)}
+            onClick={() => setMobileMenuOpen(p => !p)}
             aria-label="Menu"
-            aria-expanded={menuOpen}
+            aria-expanded={mobileMenuOpen}
           >
             <Menu size={22} />
           </button>
 
           {/* Mobile slide-down menu */}
-          {menuOpen && (
+          {mobileMenuOpen && (
             <div className="mobile-menu-panel" style={{
               background: overlayBg,
               borderColor,
@@ -161,13 +173,13 @@ function TopBar({
 
               {/* Quick toggles */}
               <div className="mobile-menu-toggles" style={{ borderColor }}>
-                <button className="mobile-menu-toggle" onClick={() => { onToggleTheme(); setMenuOpen(false) }}
+                <button className="mobile-menu-toggle" onClick={() => { onToggleTheme(); setMobileMenuOpen(false) }}
                   style={{ color: textPrimary }}>
                   {isDark ? <Sun size={18} color="#f59e0b" /> : <Moon size={18} color="#6366f1" />}
                   <span>{isDark ? 'Modo Claro' : 'Modo Escuro'}</span>
                 </button>
                 <button className="mobile-menu-toggle" style={{ color: textPrimary }}
-                  onClick={() => setMenuOpen(false)}>
+                  onClick={() => setMobileMenuOpen(false)}>
                   <Bell size={18} color="#34d399" />
                   <span>Notificações</span>
                 </button>
@@ -177,11 +189,11 @@ function TopBar({
               {!isAdmin && (
                 <div style={{ borderTop: `1px solid ${borderColor}`, padding: '6px 4px' }}>
                   <button className="mobile-menu-item" style={{ color: textPrimary }}
-                    onClick={() => { setMenuOpen(false); alert('Perfil em desenvolvimento.') }}>
+                    onClick={() => { setMobileMenuOpen(false); alert('Perfil em desenvolvimento.') }}>
                     <User size={16} /> <span>Meu Perfil</span>
                   </button>
                   <button className="mobile-menu-item" style={{ color: textPrimary }}
-                    onClick={() => { setMenuOpen(false); alert('Configurações em desenvolvimento.') }}>
+                    onClick={() => { setMobileMenuOpen(false); alert('Configurações em desenvolvimento.') }}>
                     <Settings size={16} /> <span>Configurações</span>
                   </button>
                 </div>
@@ -189,7 +201,7 @@ function TopBar({
 
               <div style={{ borderTop: `1px solid ${borderColor}`, padding: '6px 4px' }}>
                 <button className="mobile-menu-item mobile-menu-item--danger"
-                  onClick={() => { setMenuOpen(false); onLogout?.() }}>
+                  onClick={() => { setMobileMenuOpen(false); onLogout?.() }}>
                   <LogOut size={16} /> <span>Sair</span>
                 </button>
               </div>
