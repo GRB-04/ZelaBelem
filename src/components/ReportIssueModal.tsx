@@ -617,7 +617,7 @@ function ReportIssueModal({
                     setShowSuggestions(true)
                   }}
                   onFocus={() => setShowSuggestions(true)}
-                  placeholder="Ex.: Passagem Elvira, 191"
+                  placeholder="Ex.: Av. Nazaré, 100"
                   required
                 />
                 {isLoadingSuggestions ? <Loader2 size={16} className="spin" style={{ color: mutedColor }} /> : null}
@@ -669,7 +669,7 @@ function ReportIssueModal({
               style={{ backgroundColor: inputBg, color: textColor, borderColor: borderColor }}
               value={neighborhood}
               onChange={(e) => setNeighborhood(e.target.value)}
-              placeholder="Ex.: Curió-Utinga"
+              placeholder="Ex.: Nazaré"
               required
             />
           </div>
