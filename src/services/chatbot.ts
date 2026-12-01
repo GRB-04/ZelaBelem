@@ -178,6 +178,60 @@ function detectAddress(rawText: string): string | undefined {
   return undefined;
 }
 
+function getContactHintForCategory(category?: string): string {
+  switch (category) {
+    case "Vias e Pavimentação":
+    case "Calçadas e Acessibilidade":
+    case "Conservação do Patrimônio":
+      return "Para contato direto em Belém: SEURB pelo (91) 3039-3700, Código de Posturas (calçadas/obras) no WhatsApp (91) 98418-3491 ou Central 156.";
+    case "Drenagem e Alagamentos":
+    case "Resíduos Sólidos":
+      return "Para contato direto em Belém: SESAN pelo (91) 3039-3445 / (91) 3039-3550 ou Disk Entulho no WhatsApp (91) 98405-3100. Em alagamento grave, ligue Defesa Civil 199.";
+    case "Abastecimento de Água":
+    case "Esgoto e Saneamento":
+      return "Para água e esgoto em Belém: COSANPA 0800 0195 195 (WhatsApp (91) 3122-7194) ou Águas do Pará 0800 091 0091; drenagem/bueiros é SESAN (91) 3039-3445.";
+    case "Iluminação Pública":
+      return "Para poste ou lâmpada apagada em Belém: Disque Luz (SEURB) no 0800 000 3233. Se houver fio partido ou falta de energia nas casas, ligue Equatorial Pará 0800 091 0196.";
+    case "Sinalização de Trânsito":
+      return "Para semáforo apagado ou trânsito em Belém: SEMOB pelo 118 (fixo), (91) 98429-0855 ou (91) 3272-3905.";
+    case "Arborização e Meio Ambiente":
+      return "Para árvores e meio ambiente em Belém: SEMMA no WhatsApp (91) 98413-0249 (seg. a sex., 8h-14h) ou Central 156. Se houver risco de queda sobre fiação, ligue Bombeiros 193 ou Defesa Civil 199.";
+    case "Segurança Urbana / Espaço Público":
+      return "Para segurança em espaços públicos de Belém: Guarda Municipal no 153 ou SEGEP no (91) 3202-9900.";
+    default:
+      return "Você também pode acionar a Central 156 da Prefeitura de Belém ou o portal belem.pa.gov.br.";
+  }
+}
+
+function getRequestedContactsReply(norm: string): string | null {
+  const asksContacts = /\b(telefone|telefones|numero|numeros|ligar|contato|contatos|whatsapp|disque|0800|ouvidoria|orgao|orgaos|secretaria|secretarias|pra quem|para quem)\b/.test(norm);
+  if (!asksContacts) return null;
+
+  if (/\b(iluminacao|poste|lampada|luz|equatorial|disque luz)\b/.test(norm)) {
+    return "Para iluminação pública (poste ou lâmpada apagada) em Belém, ligue no Disque Luz da SEURB: 0800 000 3233. Se for falta de energia nas casas ou fio caído, acione a Equatorial Pará no 0800 091 0196 ou WhatsApp (91) 3217-8200.";
+  }
+  if (/\b(buraco|asfalto|calcada|obra|seurb|pavimentacao)\b/.test(norm)) {
+    return "Para buracos, pavimentação e obras em Belém, o órgão é a SEURB: (91) 3039-3700 / (91) 3039-3718. Para calçadas e obstruções (Código de Posturas), use o WhatsApp (91) 98418-3491 ou fixo (91) 3251-4468, além da Central 156.";
+  }
+  if (/\b(lixo|entulho|bueiro|drenagem|alagamento|sesan|coleta)\b/.test(norm)) {
+    return "Para lixo, entulho, bueiros e alagamentos em Belém, o órgão é a SESAN: Disk Entulho no WhatsApp (91) 98405-3100 ou telefones (91) 3039-3445 e (91) 3039-3550. Em alagamentos graves com risco, ligue Defesa Civil 199.";
+  }
+  if (/\b(agua|esgoto|cosanpa|vazamento|cano|aguas do para)\b/.test(norm)) {
+    return "Para falta de água, vazamentos ou esgoto em Belém, ligue para a COSANPA no 0800 0195 195 (WhatsApp (91) 3122-7194) ou Águas do Pará no 0800 091 0091. Para bueiros de drenagem, acione a SESAN no (91) 3039-3445.";
+  }
+  if (/\b(semaforo|transito|sinalizacao|semob|multa)\b/.test(norm)) {
+    return "Para semáforos apagados, trânsito e sinalização em Belém, acione a SEMOB pelo 118 (telefone fixo), (91) 98429-0855 ou (91) 3272-3905 (e-mail: contato.semob@belem.pa.gov.br).";
+  }
+  if (/\b(arvore|poda|semma|meio ambiente|verde)\b/.test(norm)) {
+    return "Para questões ambientais e arborização em Belém, contate a SEMMA pelo WhatsApp (91) 98413-0249 ou (91) 98493-9039 (segunda a sexta, 8h às 14h) ou a Central 156. Se a árvore estiver em risco ou sobre fiação, ligue Bombeiros 193 ou Defesa Civil 199.";
+  }
+  if (/\b(emergencia|defesa civil|bombeiro|guarda|seguranca)\b/.test(norm)) {
+    return "Em emergências em Belém: Defesa Civil 199 (alagamentos graves e desabamentos), Corpo de Bombeiros 193 (incêndio, resgate e queda de árvore em fiação) e Guarda Municipal 153.";
+  }
+
+  return "Principais canais em Belém: Central 156 (Prefeitura); SEURB (buracos/obras) (91) 3039-3700 e Disque Luz 0800 000 3233; SESAN (lixo/drenagem) (91) 3039-3445 e WhatsApp (91) 98405-3100; SEMOB (trânsito) 118 ou (91) 98429-0855; SEMMA WhatsApp (91) 98413-0249; COSANPA 0800 0195 195; Equatorial 0800 091 0196; Defesa Civil 199 e Guarda Municipal 153.";
+}
+
 export function localChatbotFallback(
   userMessage: string,
   currentDraft: IssueDraft,
@@ -254,22 +308,29 @@ export function localChatbotFallback(
   let reply = "";
   let readyToSubmit = false;
 
+  const requestedContactsReply = getRequestedContactsReply(norm);
+
+  // 0. User explicitly asked for phone numbers / contacts / government agencies in Belém
+  if (requestedContactsReply) {
+    reply = requestedContactsReply;
+  }
   // 1. User wants to publish
-  if (wantsToPublish && hasReportData) {
+  else if (wantsToPublish && hasReportData) {
     if (missingFields.length > 0) {
       reply = `Para podermos publicar sua ocorrência, ainda falta informar ${missingFields.join(" e ")}. Pode me dizer onde ou como aconteceu?`;
       readyToSubmit = false;
     } else {
-      reply = `Perfeito, ${currentUserName || "cidadão"}! Reuni todas as informações necessárias. O resumo da ocorrência foi montado logo abaixo para você revisar e confirmar a publicação.`;
+      reply = `Perfeito, ${currentUserName || "cidadão"}! Reuni todas as informações necessárias. O resumo da ocorrência foi montado logo abaixo para você revisar e confirmar a publicação. ${getContactHintForCategory(draft.category)}`;
       readyToSubmit = true;
     }
   }
   // 2. User just described an issue (or gave location for it)
   else if (isProblemDescription || (hasReportData && (foundAddr || foundNh))) {
+    const contactHint = getContactHintForCategory(draft.category);
     if (missingFields.length === 0) {
-      reply = `Entendi a situação! Anotei ${draft.category} em ${[draft.address, draft.neighborhood].filter(Boolean).join(", ")}. Você gostaria de publicar essa ocorrência no Zela Belém agora?`;
+      reply = `Entendi a situação! Anotei ${draft.category} em ${[draft.address, draft.neighborhood].filter(Boolean).join(", ")}. Você gostaria de publicar essa ocorrência no Zela Belém agora? ${contactHint}`;
     } else if (!draft.address && !draft.neighborhood) {
-      reply = `Entendi o problema de ${draft.category || "zeladoria"}. Onde exatamente isso está acontecendo em Belém? Me informe a rua ou bairro para podermos registrar.`;
+      reply = `Entendi o problema de ${draft.category || "zeladoria"}. Onde exatamente isso está acontecendo em Belém? Me informe a rua ou bairro para podermos registrar. ${contactHint}`;
     } else {
       reply = `Anotei os detalhes. Gostaria de publicar essa ocorrência no sistema ou quer adicionar mais alguma informação?`;
     }
@@ -379,16 +440,32 @@ COMO VOCÊ FUNCIONA (FLUXO HUMANO E PROGRESSIVO):
    - Se ele quiser registrar mas ainda faltar o local exato: pergunte o nome da rua ou o bairro em Belém.
    - Avise que se ele estiver no local (ou perto de casa), ele pode enviar uma foto do problema ou clicar no botão de GPS para pegar a rua automaticamente. A foto ajuda muito a equipe técnica da Prefeitura (SEURB, SESAN, SEMOB, etc.) a avaliar o tamanho do serviço.
    - Quando tiver os dados principais (descrição + categoria + rua/bairro), pergunte se pode finalizar e confirme que o resumo já está pronto para ele revisar.
+   - CANAIS E TELEFONES OFICIAIS DE BELÉM: sempre que o cidadão perguntar para qual órgão ligar, pedir telefone/WhatsApp ou relatar um problema específico ou urgente, informe os números reais correspondentes abaixo (além de oferecer o registro no Zela Belém). Nunca invente números fora desta lista.
 4. NUNCA REPITA A MESMA RESPOSTA. Responda exatamente ao que o usuário acabou de dizer.
-5. ZERO EMOJIS em qualquer resposta. Seja conciso (de 1 a 3 frases por resposta).
+5. ZERO EMOJIS em qualquer resposta. Seja claro e objetivo (1 a 3 frases, ou até 4 frases se precisar listar telefones).
 6. Responda estritamente em português do Brasil e retorne APENAS um JSON válido.
 
-SECRETARIAS DE BELÉM:
-- SESAN: esgoto, saneamento, drenagem e bueiros
-- SEMOB: semáforos, trânsito e sinalização
-- SEURB: pavimentação, asfalto, buracos, calçadas
-- SEGEP: iluminação pública de ruas e praças
-- SEMMA: arborização e meio ambiente
+SECRETARIAS E TELEFONES OFICIAIS DE BELÉM (PA):
+- Prefeitura de Belém (Atendimento Geral): Central 156 | Portal: belem.pa.gov.br (Agiliza Belém).
+- SEURB (Pavimentação, asfalto, buracos, calçadas, obras e iluminação pública):
+  * Telefones SEURB: (91) 3039-3700 / (91) 3039-3718 (Sede: Av. Gov. José Malcher, 1622 - Nazaré).
+  * Iluminação Pública (Disque Luz / lâmpadas e postes apagados): 0800 000 3233 (ou app Belém Iluminação Pública).
+  * Código de Posturas (calçadas obstruídas e obras irregulares): WhatsApp (91) 98418-3491 | Fixo (91) 3251-4468.
+- SESAN (Lixo, entulho, drenagem, bueiros e alagamentos):
+  * Disk Entulho (WhatsApp até 1m³): (91) 98405-3100.
+  * Telefones SESAN: (91) 3039-3445 / (91) 3039-3550 / (91) 3276-5555 (Sede: Av. Almirante Barroso, 3110).
+- SEMOB (Semáforos apagados, trânsito e sinalização):
+  * Trânsito e denúncias: 118 (telefone fixo) ou (91) 98429-0855 | Ouvidoria/Sede: (91) 3272-3905 | E-mail: contato.semob@belem.pa.gov.br.
+- SEMMA (Arborização, podas, áreas verdes e meio ambiente):
+  * WhatsApp Arborização ("Plante Aqui"): (91) 98413-0249 / (91) 98493-9039 (seg. a sex., 8h às 14h) | Atendimento municipal: Central 156 / Agiliza Belém.
+- SEGEP (Gestão, planejamento e patrimônio): (91) 3202-9900 / (91) 99147-2050.
+- COSANPA / Águas do Pará (Abastecimento de água, vazamentos e esgoto):
+  * COSANPA: 0800 0195 195 ou 0800 70 71 195 | WhatsApp: (91) 3122-7194 / (91) 98886-7456.
+  * Águas do Pará: 0800 091 0091.
+- Equatorial Pará (Falta de energia elétrica nas casas, fio partido ou poste com risco elétrico):
+  * Central 24h: 0800 091 0196 | WhatsApp (Clara): (91) 3217-8200. (Se for apenas lâmpada pública apagada com energia normal nas casas, o canal é o Disque Luz 0800 000 3233).
+- Emergências em Belém (risco imediato à vida, alagamento grave, desabamento, árvore na fiação):
+  * Defesa Civil: 199 | Corpo de Bombeiros: 193 | Guarda Municipal de Belém: 153.
 
 CATEGORIAS VÁLIDAS:
 Abastecimento de Água | Arborização e Meio Ambiente | Calçadas e Acessibilidade | Conservação do Patrimônio | Drenagem e Alagamentos | Esgoto e Saneamento | Iluminação Pública | Resíduos Sólidos | Segurança Urbana / Espaço Público | Sinalização de Trânsito | Vias e Pavimentação | Outros
