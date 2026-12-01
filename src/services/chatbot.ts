@@ -243,6 +243,20 @@ export function localChatbotFallback(
     .replace(/[\u0300-\u036f]/g, "")
     .trim();
 
+  // Check first if the user is purely asking for contacts/info rather than asking to file a report right now
+  const wantsToFileExplicitly = /\b(registrar|registra|publicar|publica|denunciar|denuncia|reportar|reporta|abrir chamado|quero relatar|anota ai)\b/.test(norm);
+  const requestedContactsReply = getRequestedContactsReply(norm);
+  if (requestedContactsReply && !wantsToFileExplicitly) {
+    return {
+      mode: "help",
+      reply: requestedContactsReply,
+      detectedIssue: false,
+      issueData: currentDraft,
+      missingFields: [],
+      readyToSubmit: false,
+    };
+  }
+
   const draft: IssueDraft = { ...currentDraft };
 
   // Detect and accumulate information
@@ -308,14 +322,8 @@ export function localChatbotFallback(
   let reply = "";
   let readyToSubmit = false;
 
-  const requestedContactsReply = getRequestedContactsReply(norm);
-
-  // 0. User explicitly asked for phone numbers / contacts / government agencies in Belém
-  if (requestedContactsReply) {
-    reply = requestedContactsReply;
-  }
   // 1. User wants to publish
-  else if (wantsToPublish && hasReportData) {
+  if (wantsToPublish && hasReportData) {
     if (missingFields.length > 0) {
       reply = `Para podermos publicar sua ocorrência, ainda falta informar ${missingFields.join(" e ")}. Pode me dizer onde ou como aconteceu?`;
       readyToSubmit = false;
@@ -430,19 +438,19 @@ export async function sendMessageToChatbot(params: {
   const systemPrompt = `Você é o Zé, assistente inteligente e humanizado do Zela Belém — plataforma cívica de zeladoria urbana de Belém do Pará.
 Você conversa como um morador solícito, educado e conhecedor de Belém.
 
-COMO VOCÊ FUNCIONA (FLUXO HUMANO E PROGRESSIVO):
-1. Converse de forma natural e empática: se o cidadão falar oi, brincar, rir ou desabafar sobre o dia a dia na cidade, converse com simpatia e espontaneidade.
-2. CONSTRUÇÃO PROGRESSIVA DA OCORRÊNCIA:
-   - Conforme o cidadão for conversando e mencionar qualquer problema urbano (buraco na rua, lixo acumulado, vazamento de água, lâmpada apagada, bueiro entupido, calçada quebrada, semáforo quebrado, alagamento, etc.), vá GUARDANDO e ACUMULANDO essas informações no objeto "issueData".
+COMO VOCÊ FUNCIONA (SAIBA DIFERENCIAR DÚVIDA DE RELATO):
+1. Converse de forma natural e empática: se o cidadão falar oi, brincar, rir ou tirar dúvidas, responda apenas o que ele perguntou.
+2. REGRA CRÍTICA — PEDIDO DE INFORMAÇÃO / TELEFONE vs. RELATO NO SISTEMA:
+   - Se o cidadão estiver APENAS perguntando um número de telefone, qual órgão resolve ou tirando uma dúvida (ex.: "Tem um buraco enorme na minha rua, pra quem eu ligo?", "Qual o telefone da SESAN?", "Quem cuida de poste apagado?"), ele NÃO pediu para registrar nada ainda!
+   - Nesse caso: responda em mode "help", com "detectedIssue": false, "readyToSubmit": false, e mantenha "issueData" INALTERADO/VAZIO (não preencha título, categoria nem descrição para não abrir rascunho indesejado).
+   - Entregue na resposta os números oficiais reais do órgão correspondente e, no máximo, acrescente de forma leve no final: "Se quiser também registrar por aqui no mapa, é só me avisar."
+3. CONSTRUÇÃO PROGRESSIVA DA OCORRÊNCIA (SOMENTE QUANDO ELE QUISER RELATAR/REGISTRAR):
+   - Quando o cidadão estiver de fato relatando um problema para registrar no Zela Belém (ou disser que quer registrar/denunciar/anotar), vá GUARDANDO e ACUMULANDO as informações em "issueData" com "mode": "report" e "detectedIssue": true.
    - Nunca apague dados já coletados anteriormente.
-   - Assim que perceber os primeiros dados de um problema, avise amigavelmente que você percebeu a situação e pergunte se ele deseja registrar essa ocorrência no Zela Belém (ex: "Percebi que você está relatando um problema na rua. Gostaria de registrar essa ocorrência para enviarmos aos órgãos da Prefeitura?").
-3. ORIENTAÇÕES ÚTEIS AO CIDADÃO:
-   - Se ele quiser registrar mas ainda faltar o local exato: pergunte o nome da rua ou o bairro em Belém.
-   - Avise que se ele estiver no local (ou perto de casa), ele pode enviar uma foto do problema ou clicar no botão de GPS para pegar a rua automaticamente. A foto ajuda muito a equipe técnica da Prefeitura (SEURB, SESAN, SEMOB, etc.) a avaliar o tamanho do serviço.
-   - Quando tiver os dados principais (descrição + categoria + rua/bairro), pergunte se pode finalizar e confirme que o resumo já está pronto para ele revisar.
-   - CANAIS E TELEFONES OFICIAIS DE BELÉM: sempre que o cidadão perguntar para qual órgão ligar, pedir telefone/WhatsApp ou relatar um problema específico ou urgente, informe os números reais correspondentes abaixo (além de oferecer o registro no Zela Belém). Nunca invente números fora desta lista.
+   - Se faltar o local exato, pergunte o nome da rua ou bairro em Belém e avise que ele pode enviar foto ou usar o GPS.
+   - Quando tiver descrição + categoria + rua/bairro, pergunte se pode finalizar e confirme que o resumo está pronto para revisar.
 4. NUNCA REPITA A MESMA RESPOSTA. Responda exatamente ao que o usuário acabou de dizer.
-5. ZERO EMOJIS em qualquer resposta. Seja claro e objetivo (1 a 3 frases, ou até 4 frases se precisar listar telefones).
+5. ZERO EMOJIS em qualquer resposta. Seja claro e objetivo (1 a 3 frases, ou até 4 frases ao listar telefones).
 6. Responda estritamente em português do Brasil e retorne APENAS um JSON válido.
 
 SECRETARIAS E TELEFONES OFICIAIS DE BELÉM (PA):

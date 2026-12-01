@@ -299,9 +299,12 @@ export default function UrbanAssistantChat({
       historyRef.current = [...historyRef.current, { role: 'assistant', content: response.reply }]
       addMsg('assistant', response.reply)
 
-      // Merge newly extracted issue details into our ongoing draft
-      const newDraft = mergeDrafts(draft, response.issueData)
-      setDraft(newDraft)
+      // Only merge draft data when the assistant actually detected a report intent
+      const shouldUpdateDraft = response.mode === 'report' || response.detectedIssue
+      const newDraft = shouldUpdateDraft ? mergeDrafts(draft, response.issueData) : draft
+      if (shouldUpdateDraft) {
+        setDraft(newDraft)
+      }
 
       // Check if ready to submit
       if (response.readyToSubmit) {
@@ -443,82 +446,50 @@ export default function UrbanAssistantChat({
 
       {/* Ongoing draft status pill */}
       {hasDraftInfo && !showReview && (
-        <div style={{
-          padding: '8px 14px',
-          background: 'rgba(255,255,255,0.04)',
-          borderTop: '1px solid rgba(255,255,255,0.08)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          fontSize: 12,
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#a1a1aa', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            <span style={{ color: '#60a5fa', fontWeight: 600 }}>Rascunho:</span>
-            <span>{draft.category || 'Problema em relato'}</span>
-            <span>•</span>
-            <span style={{ color: draft.address || draft.neighborhood ? '#e4e4e7' : '#f59e0b' }}>
+        <div className="chat-draft-bar">
+          <div className="chat-draft-bar-info">
+            <span className="chat-draft-bar-tag">Rascunho:</span>
+            <span className="chat-draft-bar-cat">{draft.category || 'Em relato'}</span>
+            <span className="chat-draft-bar-dot">•</span>
+            <span className={`chat-draft-bar-loc ${draft.address || draft.neighborhood ? 'ok' : 'pending'}`}>
               {[draft.address, draft.neighborhood].filter(Boolean).join(', ') || 'Local pendente'}
             </span>
           </div>
-          <button
-            type="button"
-            onClick={() => attemptPublish(draft)}
-            style={{
-              background: '#0284c7',
-              color: '#fff',
-              border: 'none',
-              borderRadius: 6,
-              padding: '4px 10px',
-              fontSize: 11,
-              fontWeight: 600,
-              cursor: 'pointer',
-              flexShrink: 0,
-            }}
-          >
-            Publicar
-          </button>
+          <div className="chat-draft-bar-actions">
+            <button
+              type="button"
+              onClick={() => attemptPublish(draft)}
+              className="chat-draft-bar-publish"
+            >
+              Publicar
+            </button>
+            <button
+              type="button"
+              onClick={() => setDraft({})}
+              className="chat-draft-bar-dismiss"
+              title="Descartar rascunho"
+              aria-label="Descartar rascunho"
+            >
+              <X size={13} />
+            </button>
+          </div>
         </div>
       )}
 
       {/* Photo Preview Pill */}
       {photoPreview && (
-        <div style={{
-          padding: '6px 14px',
-          background: 'rgba(59,130,246,0.12)',
-          borderTop: '1px solid rgba(59,130,246,0.25)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          fontSize: 12,
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <img
-              src={photoPreview}
-              alt="Preview"
-              style={{ width: 28, height: 28, objectFit: 'cover', borderRadius: 4 }}
-            />
-            <span style={{ color: '#93c5fd', fontWeight: 500 }}>Foto anexada ao rascunho</span>
+        <div className="chat-photo-pill">
+          <div className="chat-photo-pill-left">
+            <img src={photoPreview} alt="Preview" className="chat-photo-pill-thumb" />
+            <span>Foto anexada</span>
           </div>
-          <button
-            type="button"
-            onClick={handleRemovePhoto}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              color: '#f87171',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 4,
-              fontSize: 11,
-            }}
-          >
+          <button type="button" onClick={handleRemovePhoto} className="chat-photo-pill-remove">
             <Trash2 size={13} /> Remover
           </button>
         </div>
       )}
 
-      {/* Input row */}
+      {/* Minimalist single-line input bar */}
       <div className="chat-input-row">
         <input
           type="file"
@@ -531,17 +502,17 @@ export default function UrbanAssistantChat({
         <div className="chat-input-capsule">
           <button
             type="button"
-            className={`chat-attach-button ${photoPreview ? 'has-photo' : ''}`}
+            className={`chat-capsule-btn ${photoPreview ? 'is-active' : ''}`}
             onClick={() => fileInputRef.current?.click()}
-            title="Anexar foto da ocorrência"
-            aria-label="Anexar foto da ocorrência"
+            title="Anexar foto"
+            aria-label="Anexar foto"
             disabled={loading}
           >
-            <Paperclip size={18} />
+            <Paperclip size={16} />
           </button>
 
           <input
-            className="chat-input chat-input--bare"
+            className="chat-input-bare"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder={isRecording ? 'Ouvindo...' : 'Mensagem para o Zé...'}
@@ -552,12 +523,13 @@ export default function UrbanAssistantChat({
           {speechSupported && (
             <button
               type="button"
-              className={`chat-mic-button chat-mic-button--compact ${isRecording ? 'recording' : ''}`}
+              className={`chat-capsule-btn ${isRecording ? 'is-recording' : ''}`}
               onClick={toggleRecording}
               disabled={loading}
+              title="Usar microfone"
               aria-label="Usar microfone"
             >
-              {isRecording ? <MicOff size={15} /> : <Mic size={15} />}
+              {isRecording ? <MicOff size={16} /> : <Mic size={16} />}
             </button>
           )}
         </div>
@@ -570,10 +542,6 @@ export default function UrbanAssistantChat({
         >
           <Send size={15} />
         </button>
-      </div>
-
-      <div className="chat-mic-help">
-        {speechSupported ? 'Você pode conversar por texto ou usar o microfone.' : 'Converse com o Zé sobre qualquer problema urbano em Belém.'}
       </div>
     </div>
   )
