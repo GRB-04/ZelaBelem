@@ -493,40 +493,6 @@ export default function Login({ onBypass, onAdminLogin }: LoginProps) {
               })()}
             </div>
 
-            {/* Secretarias informativas */}
-            <div style={{
-              marginBottom: 14,
-              background: "rgba(245,158,11,0.07)",
-              border: "1px solid rgba(245,158,11,0.18)",
-              borderRadius: 10,
-              padding: "10px 12px",
-              textAlign: "left",
-            }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: "#f59e0b", marginBottom: 8, display: "flex", alignItems: "center", gap: 5 }}>
-                🏛️ Secretarias integradas ao sistema
-              </div>
-              <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
-                {[
-                  { sigla: "SEMMA", nome: "Sec. Municipal de Meio Ambiente", ex: "Árvores, alagamentos" },
-                  { sigla: "SEMOB", nome: "Sec. Municipal de Mobilidade Urbana", ex: "Semáforos, sinalização, vias" },
-                  { sigla: "SESAN", nome: "Sec. Municipal de Saneamento", ex: "Água, esgoto, drenagem" },
-                  { sigla: "SEGEP", nome: "Sec. Municipal de Gestão e Pessoal", ex: "Iluminação pública" },
-                  { sigla: "PRODEPA", nome: "Empresa de TI do Pará", ex: "Infraestrutura digital" },
-                ].map((s) => (
-                  <div key={s.sigla} style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
-                    <span style={{
-                      fontSize: 10, fontWeight: 700, color: "#fbbf24",
-                      background: "rgba(245,158,11,0.15)", borderRadius: 4,
-                      padding: "1px 5px", whiteSpace: "nowrap",
-                    }}>{s.sigla}</span>
-                    <span style={{ fontSize: 10, color: "#a1a1aa", lineHeight: 1.3 }}>
-                      {s.nome} <span style={{ color: "#52525b" }}>— {s.ex}</span>
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
             <form onSubmit={handleAdminLogin} style={s.form}>
               <label style={s.label}>Senha Institucional</label>
               <input

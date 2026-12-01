@@ -1905,10 +1905,32 @@ textarea {
 
 /* ─── Admin Quick Status Tabs in Panel Header ────────────────────────────────── */
 .admin-quick-tabs {
-  display: flex;
+  display: flex !important;
   align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
+  gap: 4px;
+  flex-wrap: nowrap !important;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding: 3px !important;
+  /* reset citizen-tabs background so it looks like a plain row */
+  background: transparent !important;
+  border: none !important;
+}
+.admin-quick-tabs::-webkit-scrollbar {
+  display: none;
+}
+.admin-quick-tabs .citizen-tab-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+  padding: 5px 10px !important;
+  font-size: 11.5px !important;
+  gap: 4px !important;
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 8px;
+}
+.admin-quick-tabs .citizen-tab-btn.active {
+  border-color: rgba(129, 140, 248, 0.4);
 }
 
 .citizen-tab-btn.admin-tab-overdue.active {
