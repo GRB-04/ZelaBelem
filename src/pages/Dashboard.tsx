@@ -1398,61 +1398,16 @@ function Dashboard({ session, adminSession, onAdminLogout, onCitizenLogout }: Da
                   </button>
                 </div>
               ) : (
-                <div className="citizen-tabs admin-quick-tabs">
-                  <button
-                    type="button"
-                    className={`citizen-tab-btn${adminStatusFilter === 'todos' && adminSlaFilter === 'todos' ? ' active' : ''}`}
-                    onClick={() => {
-                      setAdminStatusFilter('todos')
-                      setAdminSlaFilter('todos')
-                    }}
-                  >
-                    <ListFilter size={13} />
-                    Todas ({occurrences.length})
-                  </button>
-                  <button
-                    type="button"
-                    className={`citizen-tab-btn${adminSlaFilter === 'atrasado' ? ' active admin-tab-overdue' : ''}`}
-                    onClick={() => {
-                      setAdminSlaFilter((prev) => (prev === 'atrasado' ? 'todos' : 'atrasado'))
-                    }}
-                    title="Filtrar ocorrências em atraso de SLA"
-                  >
-                    <Clock3 size={13} />
-                    Atrasadas ({metrics.overdue})
-                  </button>
-                  <button
-                    type="button"
-                    className={`citizen-tab-btn${adminStatusFilter === 'em análise' ? ' active admin-tab-analysis' : ''}`}
-                    onClick={() => {
-                      setAdminStatusFilter((prev) => (prev === 'em análise' ? 'todos' : 'em análise'))
-                    }}
-                    title="Filtrar ocorrências em análise"
-                  >
-                    <FileText size={13} />
-                    Em análise ({metrics.inAnalysis})
-                  </button>
-                  <button
-                    type="button"
-                    className={`citizen-tab-btn${adminStatusFilter === 'resolvida' ? ' active admin-tab-resolved' : ''}`}
-                    onClick={() => {
-                      setAdminStatusFilter((prev) => (prev === 'resolvida' ? 'todos' : 'resolvida'))
-                    }}
-                    title="Filtrar ocorrências resolvidas"
-                  >
-                    <ShieldCheck size={13} />
-                    Resolvidas ({metrics.resolvedThisMonth})
-                  </button>
-                  <button
-                    type="button"
-                    className={`citizen-tab-btn${isAdminFiltersOpen ? ' active' : ''}${hasActiveAdminFilters ? ' has-filter' : ''}`}
-                    onClick={() => setIsAdminFiltersOpen((prev) => !prev)}
-                    title="Filtros avançados (Secretaria, Severidade, Bairro, Categoria)"
-                  >
-                    <SlidersHorizontal size={13} />
-                    Filtros {hasActiveAdminFilters ? '•' : ''}
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  className={`citizen-tab-btn${isAdminFiltersOpen ? ' active' : ''}${hasActiveAdminFilters ? ' has-filter' : ''}`}
+                  onClick={() => setIsAdminFiltersOpen((prev) => !prev)}
+                  title="Filtros avançados"
+                  style={{ padding: '5px 12px', fontSize: 12, gap: 5 }}
+                >
+                  <SlidersHorizontal size={13} />
+                  Filtros {hasActiveAdminFilters ? '•' : ''}
+                </button>
               )}
             </div>
 
